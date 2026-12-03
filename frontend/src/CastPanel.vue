@@ -29,12 +29,18 @@ const selected = ref<Profile | null>(null)
 const rounds = ref(4),
   busy = ref(false),
   problem = ref('')
+let selectionRequest = 0
+
 async function open(id: string) {
+  const request = ++selectionRequest
+  problem.value = ''
   try {
-    current.value = await api<Snapshot>(path + '/' + id)
+    const snapshot = await api<Snapshot>(path + '/' + id)
+    if (request !== selectionRequest) return
+    current.value = snapshot
     selected.value = null
   } catch (cause) {
-    problem.value = messageOf(cause)
+    if (request === selectionRequest) problem.value = messageOf(cause)
   }
 }
 async function load() {
