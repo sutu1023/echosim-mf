@@ -22,6 +22,19 @@ watch(
   },
 )
 
+function toggleNameEditor() {
+  name.value = props.project.name
+  editing.value = !editing.value
+  sharing.value = false
+  problem.value = ''
+}
+
+function toggleSharing() {
+  sharing.value = !sharing.value
+  editing.value = false
+  problem.value = ''
+}
+
 async function saveName() {
   problem.value = ''
   busy.value = true
@@ -71,25 +84,8 @@ async function share() {
         <h1>{{ project.name }}</h1>
       </div>
       <div v-if="project.role === 'analyst'" class="actions">
-        <button
-          @click="
-            name = project.name
-            editing = !editing
-            sharing = false
-            problem = ''
-          "
-        >
-          修改名称
-        </button>
-        <button
-          @click="
-            sharing = !sharing
-            editing = false
-            problem = ''
-          "
-        >
-          授权复核员
-        </button>
+        <button @click="toggleNameEditor">修改名称</button>
+        <button @click="toggleSharing">授权复核员</button>
       </div>
     </header>
     <form v-if="editing" class="inline-form" @submit.prevent="saveName">
