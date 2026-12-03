@@ -18,14 +18,14 @@
 | M1 运行骨架 | `bootstrap-runnable-app` | 干净检出后一条命令启动，健康检查、结构化日志与持久化可复测；在真实 GitHub 检查 CI 与主干保护。 |
 | M2 项目授权 | `add-project-access` | 以分析员、只读复核员和其他项目账号分别验证 401、403、404。 |
 | M2 材料 | `ingest-and-search-evidence` | 上传和内置入口解析同一 PDF。查询处分时间线，前三条含第 7 页，点击可查看原文。 |
-| M2 图谱 | `build-evidence-graph` | 由 LLM 提取节点和边，点击能查看原文；依赖故障有明确状态并可重试。 |
-| M2 角色 | `prepare-simulation-cast` | 校方、学生、校友、家长、媒体、公众六类角色与假设、原题、轮数形成可重开的快照。 |
-| M3 任务 | `enqueue-simulation-run` | 接口返回 202；同键并发启动 20 次只有一组 run/job，事务中断后两者同时回滚。 |
-| M3 推演 | `simulate-platform-interactions` | 两个平台各完成两轮。短帖转发、论坛回复可追溯到先前的原帖。 |
-| M3 恢复与回放 | `resume-and-replay-runs` | 默认双平台各四轮，每平台每轮两个决策，共 16 次；中断恢复无重复，历史页能重放动作与记忆。 |
-| M4 报告 | `generate-grounded-report` | 版本化技能通过真实 MCP 检索材料和运行事件，分节报告的结论可点开核验。 |
-| M4 深度互动 | `add-grounded-dialogue` | 报告追问、单角色及多角色同题问答各自有依据；技能停用、越权和超时可复验。 |
-| M5 公网候选版 | `verify-cloud-release` | 在公网以原题新跑、重开历史、恢复备份，留存压测和远端 CI 结果、已知问题，交用户终验。 |
+| M3 图谱 | `build-evidence-graph` | 由 LLM 提取节点和边，点击能查看原文；依赖故障有明确状态并可重试。 |
+| M3 角色 | `prepare-simulation-cast` | 校方、学生、校友、家长、媒体、公众六类角色与假设、原题、轮数形成可重开的快照。 |
+| M4 任务 | `enqueue-simulation-run` | 接口返回 202；同键并发启动 20 次只有一组 run/job，事务中断后两者同时回滚。 |
+| M4 推演 | `simulate-platform-interactions` | 两个平台各完成两轮。短帖转发、论坛回复可追溯到先前的原帖。 |
+| M4 恢复与回放 | `resume-and-replay-runs` | 默认双平台各四轮，每平台每轮两个决策，共 16 次；中断恢复无重复，历史页能重放动作与记忆。 |
+| M5 报告 | `generate-grounded-report` | 版本化技能通过真实 MCP 检索材料和运行事件，分节报告的结论可点开核验。 |
+| M5 深度互动 | `add-grounded-dialogue` | 报告追问、单角色及多角色同题问答各自有依据；技能停用、越权和超时可复验。 |
+| M6 公网候选版 | `verify-cloud-release` | 在公网以原题新跑、重开历史、恢复备份，留存压测和远端 CI 结果、已知问题，交用户终验。 |
 
 ## 证据与外部资源
 
