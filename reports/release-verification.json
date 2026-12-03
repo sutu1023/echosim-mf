@@ -1,0 +1,197 @@
+{
+  "date": "2026-12-03",
+  "public_origin": "https://123.56.205.2",
+  "deployed_app_and_worker_revision": "9a00a7b3869cdd1e6aa20d11ed21d39e237d2c54",
+  "m4_public_revision": "43d7026640a079d98e1cea802e8f3e16bd01d6cd",
+  "recovery": {
+    "method": "SQLite online backup; isolated network-none container, separate volume, same application image; reviewer reads public-before, restored API, public-after.",
+    "file_checks": [
+      {
+        "operation": "backup",
+        "status": "ok",
+        "bytes": 7524352,
+        "sha256": "521aeec04716b9c8e81bb365ae2ce4a648e427a8356e2e43f91c5ff531f2a1de",
+        "integrity_check": "ok",
+        "foreign_key_violations": 0
+      },
+      {
+        "operation": "restore",
+        "status": "ok",
+        "bytes": 7524352,
+        "sha256": "3a69383099b9c78b6e40ffcb9a634e92eddf895beb45c0e921a0f5f1b82f88c9",
+        "integrity_check": "ok",
+        "foreign_key_violations": 0
+      }
+    ],
+    "business_readbacks": {
+      "same_before_restore_after": true,
+      "cases": [
+        {
+          "cited_chunk_sha256": "c4e8b7ea9d87906ef67a48fa286a31829bd79c09f98471df4582b1f6e8d6ec3b",
+          "cited_event": "3aa1e421cd8647c3b345cc7e6c5bbd49-01",
+          "cited_event_sha256": "bd99937de06a5de1680eb7d6050265ec96a8b9fad88b89ebc72c3d0b7446c80d",
+          "cited_page": 7,
+          "cited_page_sha256": "51392853449698a0fd11d1b385970738a7c2f5d62c34f9e48abd08d78f253247",
+          "cited_section": "舆情趋势",
+          "dialogue_sha256": "675615bdd9b7cacb436df63f09e9fec26f8ef9fc5ebb3fa2852d6552ddc66342",
+          "document": "29465ed072104c9d9cc42e2ae88e946a",
+          "event_count": 16,
+          "events_sha256": "cf2f0f15a516dbb9a40f210260cdf3ac1d0c75310f9c184f8e2dbea3061b4304",
+          "pdf_sha256": "96b600dde44afaf041ed2d9f9265843517e069b104c603080664934c2f63e877",
+          "physical_page_7_sha256": "51392853449698a0fd11d1b385970738a7c2f5d62c34f9e48abd08d78f253247",
+          "project": "a37574ce903643aa9c3f7bb3f3a13115",
+          "report": "10b3fd0765ad4c0485a7a8fb305a5b6d",
+          "report_sha256": "09a0f5184a6377b836f925e5fc1076988aafe36290055fd1584c0f8af427d84b",
+          "report_trace_sha256": "cf532106503515c4a6c07db0e3f97e006bb613c954350b5a55d7a474878cbd12",
+          "run": "3aa1e421cd8647c3b345cc7e6c5bbd49",
+          "snapshot": "b9fc63e685f144adbb4f0af6533ff42e"
+        },
+        {
+          "cited_chunk_sha256": "2f4cf499bf111523bfe62375d40ba6a9a675d951f046d25ab57054f232401620",
+          "cited_event": "cf0ca765f2844d189d4c3ebdc808d78a-01",
+          "cited_event_sha256": "7d31e3554b12a35faa0e5a65cdc51d8cc33bf2706d70477626844d6d27409f10",
+          "cited_page": 7,
+          "cited_page_sha256": "aba576fca91e87cd9640d15aa9197c7045c042b51dc57ae5275060433e5876c5",
+          "cited_section": "舆情趋势",
+          "dialogue_sha256": "783d7502fdce3170e036e82fe2ee4a5a3b5040bb12c68fb593f0aaf6e1e23e1a",
+          "document": "4f1d7fd7e9bd44e5836cf9ec8b3d142f",
+          "event_count": 16,
+          "events_sha256": "c6eb1b4454f30e17365a21617564b06740caa27752990763b93ff1581c474d54",
+          "pdf_sha256": "96b600dde44afaf041ed2d9f9265843517e069b104c603080664934c2f63e877",
+          "physical_page_7_sha256": "aba576fca91e87cd9640d15aa9197c7045c042b51dc57ae5275060433e5876c5",
+          "project": "5d57c602ea75453bb8f41800f285d14b",
+          "report": "b568d2b74c58436c8d37aca73cf4a7a2",
+          "report_sha256": "5dcabaf0991c790ddbb99e3ab5fee51a7087bc5851e993c5a5bf416d79d474db",
+          "report_trace_sha256": "f45cf99e70b2427633fd57ca5fa0fcee4b7366bbfa7903db59c346553486e878",
+          "run": "cf0ca765f2844d189d4c3ebdc808d78a",
+          "snapshot": "5b1c8c36aa8243649932df18fa71c284"
+        }
+      ]
+    }
+  },
+  "fresh_project_model_calls": [
+    {
+      "purpose": "cast",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 1,
+      "with_provider_id": 1,
+      "tokens": 5516,
+      "elapsed_ms": 2985
+    },
+    {
+      "purpose": "decision",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 16,
+      "with_provider_id": 16,
+      "tokens": 16922,
+      "elapsed_ms": 13741
+    },
+    {
+      "purpose": "dialogue.report",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 1,
+      "with_provider_id": 1,
+      "tokens": 5468,
+      "elapsed_ms": 1835
+    },
+    {
+      "purpose": "dialogue.role",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 3,
+      "with_provider_id": 3,
+      "tokens": 5611,
+      "elapsed_ms": 5648
+    },
+    {
+      "purpose": "graph",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 1,
+      "with_provider_id": 1,
+      "tokens": 5416,
+      "elapsed_ms": 2612
+    },
+    {
+      "purpose": "report.groups",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 1,
+      "with_provider_id": 1,
+      "tokens": 4235,
+      "elapsed_ms": 2024
+    },
+    {
+      "purpose": "report.outlook",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 1,
+      "with_provider_id": 1,
+      "tokens": 4303,
+      "elapsed_ms": 2436
+    },
+    {
+      "purpose": "report.trends",
+      "model": "deepseek-flash",
+      "result": "success",
+      "calls": 1,
+      "with_provider_id": 1,
+      "tokens": 4349,
+      "elapsed_ms": 2123
+    }
+  ],
+  "read_benchmark": {
+    "target_project": "a37574ce903643aa9c3f7bb3f3a13115",
+    "target_run": "3aa1e421cd8647c3b345cc7e6c5bbd49",
+    "m6_before": {
+      "run": "3aa1e421cd8647c3b345cc7e6c5bbd49",
+      "model_calls": 23,
+      "events": 16,
+      "unique_events": 16
+    },
+    "m6_after": {
+      "run": "3aa1e421cd8647c3b345cc7e6c5bbd49",
+      "model_calls": 23,
+      "events": 16,
+      "unique_events": 16
+    },
+    "measurements": {
+      "m4_external": {
+        "clients": 20,
+        "duration_seconds": 60,
+        "requests": 7202,
+        "successful": 7202,
+        "errors": {},
+        "error_percent": 0.0,
+        "success_per_second": 119.85,
+        "p50_ms": 162.76,
+        "p95_ms": 256.94
+      },
+      "m6_external": {
+        "clients": 20,
+        "duration_seconds": 60,
+        "requests": 6708,
+        "successful": 6708,
+        "errors": {},
+        "error_percent": 0.0,
+        "success_per_second": 111.53,
+        "p50_ms": 170.1,
+        "p95_ms": 298.31
+      },
+      "m6_server_client": {
+        "clients": 20,
+        "duration_seconds": 60,
+        "requests": 6515,
+        "successful": 6515,
+        "errors": {},
+        "error_percent": 0.0,
+        "success_per_second": 108.29,
+        "p50_ms": 174.84,
+        "p95_ms": 291.1
+      }
+    }
+  }
+}
