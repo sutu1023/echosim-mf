@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import EvidencePanel from './EvidencePanel.vue'
+import GraphPanel from './GraphPanel.vue'
+import CastPanel from './CastPanel.vue'
 import { ref, watch } from 'vue'
 import { api, messageOf, roleName, type Project } from './api'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ changed: [project: Project] }>()
+const active = ref('evidence')
+const steps = [
+  { id: 'evidence', label: '材料来源' },
+  { id: 'graph', label: '图谱构建' },
+  { id: 'cast', label: '环境搭建' },
+]
 const editing = ref(false)
 const name = ref('')
 const reviewer = ref('')
@@ -107,6 +115,26 @@ async function share() {
       <span>创建时间</span
       ><time>{{ new Date(project.created_at).toLocaleString('zh-CN') }}</time>
     </div>
-    <EvidencePanel :key="project.id" :project="project" />
+    <nav class="workflow-tabs" aria-label="项目流程">
+      <button
+        v-for="step in steps"
+        :key="step.id"
+        :class="{ current: active === step.id }"
+        @click="active = step.id"
+      >
+        {{ step.label }}
+      </button>
+    </nav>
+    <EvidencePanel
+      v-if="active === 'evidence'"
+      :key="project.id"
+      :project="project"
+    />
+    <GraphPanel
+      v-if="active === 'graph'"
+      :key="project.id"
+      :project="project"
+    />
+    <CastPanel v-if="active === 'cast'" :key="project.id" :project="project" />
   </article>
 </template>

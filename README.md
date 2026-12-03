@@ -56,3 +56,5 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 `make up` 构建镜像时校验官方案例。`make test` 也自动准备同一文件。离线开发可先运行 `uv run --frozen python scripts/fetch_case.py --source "/已有文件的绝对路径.pdf"`。上传上限为每文件 10 MiB、250 页，需要有文本层。
 
 从项目页检索「校方作出处分的时间线」，前三条应包含物理第 7 页。对应服务位于 `/api/v1/projects/{id}/documents`、`/evidence/search?q=...` 和 `/documents/{document_id}/pages/{page}`。已授权复核员可以检索和阅读；写入要求该项目分析员身份。
+
+图谱与后续智能体使用兼容 Chat Completions 的服务端设置 `LLM_BASE_URL`、`LLM_MODEL_NAME`、`LLM_API_KEY`，可选超时 `LLM_TIMEOUT_SECONDS`。将其放入仅服务端可读的部署环境或私有 env 文件。模型不可用时可继续阅读既有材料与已发布版本。项目页「图谱构建」会真实调用模型，节点和关系均可点击回查原文。

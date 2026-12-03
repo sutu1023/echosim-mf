@@ -1,6 +1,9 @@
 services:
   app:
     image: ${ECHOSIM_IMAGE:?Set the verified application image}
+    env_file:
+      - path: ${ECHOSIM_MODEL_ENV:-.env.model}
+        required: false
     environment:
       ECHOSIM_SECURE_COOKIES: "true"
   gateway:
