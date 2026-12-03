@@ -1,0 +1,23 @@
+services:
+  app:
+    image: ${ECHOSIM_IMAGE:?Set the verified application image}
+    environment:
+      ECHOSIM_SECURE_COOKIES: "true"
+  gateway:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ECHOSIM_PUBLIC_IP: ${ECHOSIM_PUBLIC_IP:?Set the public IPv4 address}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway-data:/data
+      - gateway-config:/config
+volumes:
+  gateway-data:
+  gateway-config:
