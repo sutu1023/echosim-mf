@@ -13,9 +13,11 @@ from .db import connect, database_path, health_failure_reason, initialize
 from .observability import log_event, request_log
 from .projects import router as project_router
 from .evidence_api import router as evidence_router
+from .graph import router as graph_router
+from .model import ChatModel
 
 
-def create_app(db_path: Path | None = None):
+def create_app(db_path: Path | None = None, *, model=None):
     path = db_path if db_path is not None else database_path()
 
     @asynccontextmanager
@@ -25,6 +27,7 @@ def create_app(db_path: Path | None = None):
 
     api = FastAPI(title="EchoSim", lifespan=lifespan, docs_url=None, redoc_url=None)
     api.state.db_path = path
+    api.state.model = model if model is not None else ChatModel()
     @api.middleware("http")
     async def same_origin_writes(request: Request, call_next):
         origin = request.headers.get("origin")
@@ -66,6 +69,7 @@ def create_app(db_path: Path | None = None):
 
     api.include_router(project_router)
     api.include_router(evidence_router)
+    api.include_router(graph_router)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"
     if frontend.is_dir():

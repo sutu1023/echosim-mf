@@ -58,3 +58,16 @@ CREATE TABLE IF NOT EXISTS evidence_chunks (
 );
 CREATE INDEX IF NOT EXISTS chunks_by_document ON evidence_chunks(document_id, page);
 CREATE VIRTUAL TABLE IF NOT EXISTS evidence_fts USING fts5(tokens);
+CREATE TABLE IF NOT EXISTS artifacts (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, scope TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL CHECK(status IN ('running','failed','complete')), model TEXT NOT NULL, request_id TEXT NOT NULL,
+    content TEXT, error TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS artifacts_scope ON artifacts(project_id,kind,scope,status);
+CREATE TABLE IF NOT EXISTS model_calls (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), run_id TEXT,
+    purpose TEXT NOT NULL, model TEXT NOT NULL, request_id TEXT NOT NULL, result TEXT NOT NULL,
+    elapsed_ms INTEGER NOT NULL, tokens INTEGER NOT NULL, provider_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS calls_scope ON model_calls(project_id,run_id,purpose);

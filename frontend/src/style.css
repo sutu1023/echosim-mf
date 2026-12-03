@@ -616,3 +616,54 @@ h1 {
   padding: 0;
   border: none;
 }
+.workflow-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 1.05rem 0;
+}
+.workflow-tabs button {
+  border-color: transparent;
+  background: none;
+  color: #53695c;
+}
+.workflow-tabs .current {
+  background: #dfead9;
+  color: #194833;
+}
+.graph-surface {
+  margin: 1rem 0;
+  overflow: auto;
+  border: 1px solid #d5e0d1;
+  border-radius: 12px;
+  background: radial-gradient(#cad9c9 1px, transparent 1px) #f5f8f1;
+  background-size: 17px 17px;
+}
+.graph-surface svg {
+  min-width: 470px;
+  width: 100%;
+  max-height: 440px;
+}
+.graph-edge,
+.graph-node {
+  cursor: pointer;
+}
+.graph-node text {
+  fill: #254032;
+  font-size: 13px;
+  font-weight: 650;
+  stroke: #f5f8f1;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+.graph-list {
+  margin-top: 1rem;
+}
+.graph-list summary {
+  cursor: pointer;
+  padding: 0.35rem 0;
+  font-weight: 600;
+}
+.graph-list button {
+  padding: 0.4rem 0.7rem;
+}
