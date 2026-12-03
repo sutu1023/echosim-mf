@@ -48,7 +48,7 @@ function close() {
         item.kind === 'material'
           ? '材料 · 第 ' + item.page + ' 页'
           : '模拟发言 #' + item.ordinal + ' · ' + platformName(item.platform)
-      }}
+      }}{{ item.alias ? ' · ' + item.alias : '' }}
     </button>
   </div>
   <aside v-if="chosen" class="research-source">

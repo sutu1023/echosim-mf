@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 from .access import audit, error, project_for
-from .artifacts import generate, require_text, stage
+from .artifacts import generate, stage
 from .db import connect
 from .environment import snapshot
 from .mcp_tools import Scope
@@ -13,13 +13,15 @@ from .research import (
     SKILL_NAME,
     SKILL_VERSION,
     catalog,
-    citations,
     collect,
     model_context,
     skill,
     trace,
 )
 from .runs import get_run
+from .simulation import read_events
+from .evidence import search
+from .statement import linked_statement, mentioned
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 SECTIONS = [(item["id"], item["title"]) for item in SKILL["sections"]]
@@ -54,7 +56,69 @@ def report_view(path, project, run):
         if row:
             result["progress"] = {**dict(row), "total": len(SECTIONS)}
         result["trace"] = trace(path, project, run, attempt["request_id"])
+    if result["content"] and not result["content"].get("citation_schema"):
+        restore_legacy_citations(
+            path, project, run, result["content"], result["version_id"]
+        )
     return result
+
+
+def restore_legacy_citations(path, project, run, content, version):
+    sections = [
+        part
+        for part in content.get("sections", [])
+        if part["supported"] and mentioned(part["text"])
+    ]
+    if not sections:
+        return
+    old_trace = trace(path, project, run, content["request_id"])
+    expected = {
+        step["tool"]: step["item_count"]
+        for step in old_trace
+        if step["operation"] == "tools/call" and step["result"] == "success"
+    }
+    with connect(path) as conn:
+        changed = conn.execute(
+            """SELECT 1 FROM documents WHERE project_id=? AND created_at >
+            (SELECT created_at FROM artifacts WHERE id=? AND project_id=?) LIMIT 1""",
+            (project, version, project),
+        ).fetchone()
+    # Legacy retrieval used this deterministic query on the then-current corpus.
+    # When an upload changed that corpus the original D-number mapping is unavailable.
+    materials = (
+        search(
+            path,
+            project,
+            (content["question"] + " " + SKILL["retrieval_terms"])[:500],
+            8,
+        )
+        if not changed
+        else []
+    )
+    events = read_events(path, project, run)
+    documents, actions = catalog(
+        {
+            "search_evidence": materials
+            if len(materials) == expected.get("search_evidence")
+            else [],
+            "read_run_events": events
+            if len(events) == expected.get("read_run_events")
+            else [],
+        }
+    )
+    aliases = {row["id"]: label for label, row in {**documents, **actions}.items()}
+    for part in sections:
+        try:
+            labels = [aliases[ref["id"]] for ref in part["references"]]
+            _, part["references"] = linked_statement(
+                {"text": part["text"], "refs": labels}, documents, actions, 1000
+            )
+        except (KeyError, ModelFailure):
+            part.update(
+                supported=False,
+                text="依据不足，旧版章节的引文无法核验，请重新生成。",
+                references=[],
+            )
 
 
 def validate_links(scope, references):
@@ -114,7 +178,7 @@ def build_report(scope, environment, model, request_id):
             if type(output.get("supported")) is not bool:
                 raise ModelFailure("invalid_output", "模型未说明分析是否有据。")
             if output["supported"]:
-                refs = citations(output.get("refs"), documents, events)
+                text, refs = linked_statement(output, documents, events, 1000)
                 if {ref["kind"] for ref in refs} != set(
                     SKILL["required_report_citations"]
                 ):
@@ -122,7 +186,7 @@ def build_report(scope, environment, model, request_id):
                         "invalid_reference", "章节缺少材料或模拟发言的依据。"
                     )
                 section.update(
-                    text=require_text(output, "text", 1000),
+                    text=text,
                     references=refs,
                     supported=True,
                 )
@@ -136,6 +200,7 @@ def build_report(scope, environment, model, request_id):
     return {
         "run_id": scope.run,
         "title": "舆情研判报告",
+        "citation_schema": 2,
         "question": question,
         "sections": sections,
         "skill": {"id": SKILL_ID, "name": SKILL_NAME, "version": SKILL_VERSION},

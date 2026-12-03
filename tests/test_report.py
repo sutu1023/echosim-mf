@@ -25,6 +25,22 @@ class ReportModel(Decisions):
         if self.report_fault == "unsupported":
             return Reply({"supported": False, "text": "不应发布的断言"})
         refs = [data["materials"][0]["ref"], data["simulation"][0]["ref"]]
+        if self.report_fault == "prose_invalid":
+            return Reply(
+                {
+                    "supported": True,
+                    "text": "按材料Ｄ９９９和模拟发言Ｅ９９９，所有人均同意。",
+                    "refs": refs,
+                }
+            )
+        if self.report_fault == "prose_additional":
+            return Reply(
+                {
+                    "supported": True,
+                    "text": "由材料D2与发言E4可见程序争议仍受关注。",
+                    "refs": refs,
+                }
+            )
         if self.report_fault == "foreign":
             refs[1] = "E999"
         return Reply(
@@ -183,3 +199,49 @@ def test_report_dependency_failures_and_recovery(tmp_path, monkeypatch):
         model.report_fault = "foreign"
         assert client.post(uri).status_code == 502
         assert client.get(uri).json()["content"] == good["content"]
+
+
+def test_prose_citations_on_publish_and_old_report_read(tmp_path):
+    path = tmp_path / "prose.sqlite"
+    model = ReportModel()
+    app = create_app(path, model=model)
+    with TestClient(app) as client:
+        base, run, _ = completed_run(app, client, path, model)
+        uri = base + "/runs/" + run + "/report"
+        model.report_fault = "prose_invalid"
+        failed = client.post(uri)
+        assert (
+            failed.status_code == 502
+            and failed.json()["detail"]["code"] == "invalid_reference"
+        )
+        model.report_fault = "prose_additional"
+        result = client.post(uri).json()
+        content = result["content"]
+        assert all(
+            {r["alias"] for r in part["references"]} == {"D1", "E1", "D2", "E4"}
+            for part in content["sections"]
+        )
+        del content["citation_schema"]
+        for part in content["sections"]:
+            part["references"] = [
+                {k: v for k, v in ref.items() if k != "alias"}
+                for ref in part["references"][:2]
+            ]
+        content["sections"][1]["text"] = "依据D999及E999，各角色一致同意。"
+        with connect(path) as conn:
+            conn.execute(
+                "UPDATE artifacts SET content=? WHERE id=?",
+                (json.dumps(content, ensure_ascii=False), result["version_id"]),
+            )
+        old = client.get(uri).json()["content"]["sections"]
+        assert {ref["alias"] for ref in old[0]["references"]} == {
+            "D1",
+            "E1",
+            "D2",
+            "E4",
+        }
+        assert (
+            old[1]["supported"] is False
+            and old[1]["references"] == []
+            and "999" not in old[1]["text"]
+        )

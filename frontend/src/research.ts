@@ -1,8 +1,9 @@
 import type { Citation, Stage } from './workflow'
 
-export type MaterialRef = Citation & { kind: 'material' }
+export type MaterialRef = Citation & { kind: 'material'; alias?: string }
 export type EventRef = {
   kind: 'event'
+  alias?: string
   id: string
   ordinal: number
   round: number
