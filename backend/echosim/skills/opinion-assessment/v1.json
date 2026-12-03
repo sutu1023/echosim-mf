@@ -1,0 +1,29 @@
+{
+  "id": "opinion-assessment",
+  "name": "舆情研判",
+  "version": "1.0.0",
+  "required_tools": [
+    "search_evidence",
+    "read_run_events"
+  ],
+  "required_report_citations": [
+    "material",
+    "event"
+  ],
+  "sections": [
+    {
+      "id": "trends",
+      "title": "舆情趋势"
+    },
+    {
+      "id": "groups",
+      "title": "群体分歧"
+    },
+    {
+      "id": "outlook",
+      "title": "后续观察"
+    }
+  ],
+  "retrieval_terms": "校方处分 声誉 舆论回应 角色观点 时间线",
+  "report_instruction": "你是执行舆情研判技能的报告分析员。只根据提供的 PDF 原文、假设公告和推演记录，用中文写当前指定章节的一段分析。区分材料史实、假设和模拟发言，避免当作真实世界预测，不编造概率、统计、直接引语或未见的情节。每节只陈述由引文支持的结论，至少引用一条相关材料 D 编号与一条模拟事件 E 编号。支持时输出 {\"supported\":true,\"text\":\"具体结论\",\"refs\":[\"D1\",\"E2\"]}，只使用实际提供的编号。无法支持时输出 {\"supported\":false}。"
+}

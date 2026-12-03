@@ -45,7 +45,9 @@ def generate(request, project, kind, build, scope=""):
                 (str(exc), version),
             )
         raise error(
-            504 if exc.code == "model_timeout" else 502, exc.code, str(exc)
+            504 if exc.code in {"model_timeout", "tool_timeout"} else 502,
+            exc.code,
+            str(exc),
         ) from exc
     except Exception:
         with connect(path) as conn:
