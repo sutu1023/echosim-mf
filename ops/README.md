@@ -35,7 +35,10 @@ ECHOSIM_BIND=127.0.0.1
 ECHOSIM_PORT=8097
 ECHOSIM_IMAGE=echosim-mf:受测提交前12位
 ECHOSIM_PUBLIC_IP=203.0.113.10
+ECHOSIM_MODEL_ENV=/部署目录/shared/model.env
 ```
+
+图谱服务通过 `ECHOSIM_MODEL_ENV` 指向的私有文件读取 `LLM_BASE_URL`、`LLM_MODEL_NAME` 和 `LLM_API_KEY`。将文件保存在发布目录之外，文件权限设为 600，由有运维权限的账号管理。网关只读取公网 IP。验证展开后的配置时使用 `docker compose config --quiet`。
 
 准备 `caddy:2.11.9-alpine` 镜像后执行以下命令。更新版本时继续使用相同的项目名，应用数据、证书和 ACME 账号分别保存在原有命名卷。Caddy 为公网 IP 申请短期证书，并在运行期间自动续订。[Let's Encrypt IP 证书说明](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)
 
