@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .db import connect, database_path, initialize
+from .db import connect, database_path, health_failure_reason, initialize
 from .observability import log_event, request_log
 
 
@@ -29,7 +29,12 @@ def create_app(db_path: Path | None = None):
                 conn.execute("SELECT value FROM runtime_meta WHERE name='schema'").fetchone()
             return {"service": "echosim-mf", "status": "ok", "database": "ok"}
         except sqlite3.Error as exc:
-            log_event("database_health_failed", request_id=request.state.request_id, error=exc.sqlite_errorname)
+            log_event(
+                "database_health_failed",
+                request_id=request.state.request_id,
+                error=exc.sqlite_errorname,
+                reason=health_failure_reason(exc),
+            )
             return JSONResponse({"service": "echosim-mf", "status": "unavailable", "database": "unavailable"}, status_code=503)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"

@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from fastapi.testclient import TestClient
 
 from echosim.app import create_app
@@ -32,3 +34,35 @@ def test_broken_database_is_unhealthy(tmp_path):
         with connect(path) as conn:
             conn.execute("DROP TABLE runtime_meta")
         assert client.get("/health").status_code == 503  # BOOT-004
+
+
+@pytest.mark.parametrize(
+    ("damage", "repair", "reason"),
+    [
+        ("ALTER TABLE runtime_meta RENAME TO isolated_meta",
+         "ALTER TABLE isolated_meta RENAME TO runtime_meta", "missing_schema_table"),
+        ("ALTER TABLE runtime_meta RENAME COLUMN value TO isolated_value",
+         "ALTER TABLE runtime_meta RENAME COLUMN isolated_value TO value", "missing_schema_column"),
+    ],
+)
+def test_health_fault_is_diagnosable_and_recovers(tmp_path, capsys, damage, repair, reason):
+    """BOOT-004: report an identifiable, sanitized server cause tied to the failing request."""
+    path = tmp_path / "app.sqlite"
+    with TestClient(create_app(path)) as client:
+        with connect(path) as conn:
+            conn.execute(damage)
+        response = client.get("/health")
+        assert response.status_code == 503
+        assert response.json() == {"service": "echosim-mf", "status": "unavailable", "database": "unavailable"}
+
+        request_id = response.headers["x-request-id"]
+        records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        failure, = [r for r in records if r["operation"] == "database_health_failed"]
+        assert failure["request_id"] == request_id
+        assert failure["reason"] == reason
+        assert "isolated" not in json.dumps(failure)
+        assert str(path) not in json.dumps(failure)
+
+        with connect(path) as conn:
+            conn.execute(repair)
+        assert client.get("/health").json()["database"] == "ok"
