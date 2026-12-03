@@ -25,3 +25,4 @@ runtime/
 *.log
 test-results/
 playwright-report/
+/fixtures/wuhan-reputation.pdf
