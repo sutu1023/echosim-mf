@@ -35,3 +35,16 @@ uv run --frozen --python 3.12 uvicorn --app-dir backend echosim.app:app --port 8
 ```
 
 `make check` 构建 Vue、运行 FastAPI/SQLite 接口测试并严格验证 OpenSpec；安全门禁检查仓库密钥特征、npm 与 Python 依赖。GitHub Actions 对 PR 运行 `EchoSim checks` 与 `EchoSim security`。
+
+## 账号与项目
+
+首次启动后在管理员终端按提示输入至少 10 个字符的口令。密码不会成为命令参数。为第二个独立项目重复创建一个不同的分析员账号。
+
+```sh
+docker compose exec app python -m echosim.manage create-user --username analyst --display-name 分析员 --role analyst
+docker compose exec app python -m echosim.manage create-user --username reviewer --display-name 复核员 --role reviewer
+```
+
+分析员登录后选择「新建项目」并命名，从项目页选择「授权复核员」填写已有的复核员账号。该账号随后可在自己的项目列表中打开只读副本视图。登录和项目分别使用 `/api/v1/auth`、`/api/v1/projects`；接口记录请求标识，可在 audit_events 表核对访问判定。注销即撤销服务端会话。公网 HTTPS 部署在私有配置中设置 `ECHOSIM_SECURE_COOKIES=true`，本地回环 HTTP 保持默认。
+
+开发机执行管理命令可使用 `PYTHONPATH=backend uv run --frozen python -m echosim.manage create-user` 并附上以上账号参数。受保护的自动化部署可用 `--password-stdin` 从既有密钥管道输入口令。

@@ -1,13 +1,17 @@
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import connect, database_path, health_failure_reason, initialize
 from .observability import log_event, request_log
+from .projects import router as project_router
 
 
 def create_app(db_path: Path | None = None):
@@ -20,7 +24,29 @@ def create_app(db_path: Path | None = None):
 
     api = FastAPI(title="EchoSim", lifespan=lifespan, docs_url=None, redoc_url=None)
     api.state.db_path = path
+    @api.middleware("http")
+    async def same_origin_writes(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and origin:
+            configured = os.getenv("ECHOSIM_PUBLIC_ORIGIN")
+            try:
+                same_origin = origin == configured if configured else urlsplit(origin).netloc == request.url.netloc
+            except ValueError:
+                same_origin = False
+            if not same_origin:
+                return JSONResponse({"detail": {"code": "origin_rejected", "message": "请求来源无效。"}}, status_code=403)
+        response = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     api.middleware("http")(request_log)
+
+    @api.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        # Validation errors may include an entire submitted password or model prompt.
+        return JSONResponse({"detail": {"code": "invalid_input", "message": "输入格式不正确。"}}, status_code=422)
+
 
     @api.get("/health")
     def health(request: Request):
@@ -36,6 +62,8 @@ def create_app(db_path: Path | None = None):
                 reason=health_failure_reason(exc),
             )
             return JSONResponse({"service": "echosim-mf", "status": "unavailable", "database": "unavailable"}, status_code=503)
+
+    api.include_router(project_router)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"
     if frontend.is_dir():

@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import { api, messageOf, roleName, type Project, type User } from './api'
+import Brand from './Brand.vue'
+import ProjectPage from './ProjectPage.vue'
+
+const props = defineProps<{ user: User }>()
+const emit = defineEmits<{ signedOut: [] }>()
+const projects = ref<Project[]>([])
+const selected = ref<Project | null>(null)
+const name = ref('')
+const creating = ref(false)
+const loading = ref(true)
+const busy = ref(false)
+const problem = ref('')
+let navigation = 0
+
+async function load() {
+  const current = ++navigation
+  problem.value = ''
+  loading.value = true
+  try {
+    const id = location.hash.match(/^#\/projects\/([a-zA-Z0-9_-]+)$/)?.[1]
+    const [items, detail] = await Promise.all([
+      api<Project[]>('/projects'),
+      id ? api<Project>('/projects/' + id) : Promise.resolve(null),
+    ])
+    if (current !== navigation) return
+    projects.value = items
+    selected.value = detail
+    creating.value = false
+  } catch (cause) {
+    if (current === navigation) {
+      selected.value = null
+      problem.value = messageOf(cause)
+    }
+  } finally {
+    if (current === navigation) loading.value = false
+  }
+}
+
+async function create() {
+  busy.value = true
+  problem.value = ''
+  try {
+    const project = await api<Project>('/projects', {
+      method: 'POST',
+      body: { name: name.value },
+    })
+    name.value = ''
+    location.hash = '/projects/' + project.id
+  } catch (cause) {
+    problem.value = messageOf(cause)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function logout() {
+  try {
+    await api('/auth/logout', { method: 'POST' })
+    emit('signedOut')
+  } catch (cause) {
+    problem.value = messageOf(cause)
+  }
+}
+
+function renamed(project: Project) {
+  selected.value = project
+  projects.value = projects.value.map((item) =>
+    item.id === project.id ? project : item,
+  )
+}
+
+onMounted(() => {
+  window.addEventListener('hashchange', load)
+  load()
+})
+onUnmounted(() => window.removeEventListener('hashchange', load))
+</script>
+
+<template>
+  <div class="work-layout">
+    <aside class="sidebar">
+      <Brand />
+      <nav aria-label="工作区导航">
+        <a href="#/" class="nav-current"
+          ><span aria-hidden="true">▤</span> 项目工作区</a
+        >
+      </nav>
+      <div class="identity">
+        <span class="avatar">{{ user.display_name.slice(0, 1) }}</span>
+        <div>
+          <strong>{{ user.display_name }}</strong
+          ><small>{{ roleName(props.user.role) }}</small>
+        </div>
+      </div>
+      <button class="logout" @click="logout">退出登录</button>
+    </aside>
+    <main class="work-main">
+      <header class="topbar">
+        工作区 <span>/</span> {{ selected ? '项目详情' : '所有项目' }}
+      </header>
+      <div class="work-content">
+        <p v-if="problem" class="error" role="alert">
+          {{ problem }} <a href="#/">返回项目列表</a>
+        </p>
+        <p v-if="loading" class="muted" role="status">正在读取项目…</p>
+        <ProjectPage
+          v-else-if="selected"
+          :project="selected"
+          @changed="renamed"
+        />
+        <template v-else>
+          <header class="section-heading">
+            <div>
+              <h1>项目工作区</h1>
+              <p>创建推演项目，或继续已有的分析。</p>
+            </div>
+            <button
+              v-if="user.role === 'analyst'"
+              class="primary"
+              @click="creating = !creating"
+            >
+              ＋ 新建项目
+            </button>
+          </header>
+          <form v-if="creating" class="inline-form" @submit.prevent="create">
+            <label
+              >项目名称<input
+                v-model.trim="name"
+                required
+                maxlength="80"
+                placeholder="例如：武大舆情推演"
+            /></label>
+            <button class="primary" :disabled="busy">创建项目</button
+            ><button type="button" @click="creating = false">取消</button>
+          </form>
+          <section class="list-section">
+            <h2>
+              我的项目 <span class="count">{{ projects.length }}</span>
+            </h2>
+            <p v-if="!projects.length" class="empty">
+              {{
+                user.role === 'analyst'
+                  ? '暂无项目。新建项目即可保存本次分析。'
+                  : '暂无获授权的项目，请联系项目分析员。'
+              }}
+            </p>
+            <a
+              v-for="project in projects"
+              :key="project.id"
+              class="project-row"
+              :href="'#/projects/' + project.id"
+            >
+              <span class="project-symbol" aria-hidden="true">≋</span>
+              <div>
+                <strong>{{ project.name }}</strong
+                ><small
+                  >{{
+                    new Date(project.created_at).toLocaleDateString('zh-CN')
+                  }}
+                  创建</small
+                >
+              </div>
+              <span class="pill">{{ roleName(project.role) }}</span><span
+                class="open-arrow"
+                >↗</span
+              >
+            </a>
+          </section>
+        </template>
+      </div>
+    </main>
+  </div>
+</template>

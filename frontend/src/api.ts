@@ -1,0 +1,63 @@
+export type Role = 'analyst' | 'reviewer'
+export type User = {
+  id: string
+  username: string
+  display_name: string
+  role: Role
+}
+export type Project = {
+  id: string
+  name: string
+  created_at: string
+  role: Role
+}
+
+export function roleName(role: Role) {
+  return role === 'analyst' ? '分析员' : '只读复核员'
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+type Options = { method?: string; body?: unknown; form?: FormData }
+
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  let body: BodyInit | undefined
+  if (options.form) {
+    body = options.form
+  } else if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(options.body)
+  }
+  const response = await fetch('/api/v1' + path, {
+    method: options.method || 'GET',
+    headers,
+    body,
+  })
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    if (
+      response.status === 401 &&
+      path !== '/auth/login' &&
+      path !== '/auth/me'
+    ) {
+      window.dispatchEvent(new Event('session-expired'))
+    }
+    const message =
+      payload.detail?.message ||
+      (response.status === 422 ? '输入格式不正确。' : '请求暂时未能完成。')
+    throw new ApiError(response.status, message)
+  }
+  return response.status === 204 ? (undefined as T) : response.json()
+}
+
+export function messageOf(cause: unknown) {
+  return cause instanceof Error ? cause.message : '无法连接服务，请重试。'
+}

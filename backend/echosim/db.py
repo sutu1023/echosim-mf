@@ -25,6 +25,7 @@ def initialize(path: Path):
     with connect(path) as conn:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("CREATE TABLE IF NOT EXISTS runtime_meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.executescript(Path(__file__).with_name("schema.sql").read_text())
         conn.execute("INSERT OR IGNORE INTO runtime_meta VALUES ('schema', '1')")
 
 
