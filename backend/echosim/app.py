@@ -17,6 +17,7 @@ from .graph import router as graph_router
 from .environment import router as environment_router
 from .runs import router as run_router
 from .events_api import router as event_router
+from .report import router as report_router
 from .model import ChatModel
 
 
@@ -77,6 +78,7 @@ def create_app(db_path: Path | None = None, *, model=None):
     api.include_router(environment_router)
     api.include_router(run_router)
     api.include_router(event_router)
+    api.include_router(report_router)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"
     if frontend.is_dir():

@@ -92,3 +92,19 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),UNIQUE(run_id,ordinal)
 );
 CREATE INDEX IF NOT EXISTS events_channel ON events(run_id,platform,ordinal);
+
+CREATE TABLE IF NOT EXISTS project_skills (
+    project_id TEXT NOT NULL REFERENCES projects(id), skill_id TEXT NOT NULL, enabled INTEGER NOT NULL,
+    PRIMARY KEY(project_id,skill_id)
+);
+CREATE TABLE IF NOT EXISTS research_traces (
+    id INTEGER PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), run_id TEXT NOT NULL REFERENCES runs(id),
+    user_id TEXT NOT NULL REFERENCES users(id), request_id TEXT NOT NULL, operation TEXT NOT NULL, tool TEXT NOT NULL,
+    result TEXT NOT NULL, item_count INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, skill_version TEXT NOT NULL,
+    server_version TEXT NOT NULL, protocol_version TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS research_by_request ON research_traces(project_id,run_id,request_id);
+CREATE TABLE IF NOT EXISTS report_progress (
+    request_id TEXT PRIMARY KEY, phase TEXT NOT NULL, completed INTEGER NOT NULL
+);

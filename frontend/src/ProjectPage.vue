@@ -3,6 +3,7 @@ import EvidencePanel from './EvidencePanel.vue'
 import GraphPanel from './GraphPanel.vue'
 import CastPanel from './CastPanel.vue'
 import RunPanel from './RunPanel.vue'
+import AnalysisPanel from './AnalysisPanel.vue'
 import { ref, watch } from 'vue'
 import { api, messageOf, roleName, type Project } from './api'
 
@@ -14,6 +15,7 @@ const steps = [
   { id: 'graph', label: '图谱构建' },
   { id: 'cast', label: '环境搭建' },
   { id: 'run', label: '开始模拟' },
+  { id: 'analysis', label: '研判报告' },
 ]
 const editing = ref(false)
 const name = ref('')
@@ -139,5 +141,10 @@ async function share() {
     />
     <CastPanel v-if="active === 'cast'" :key="project.id" :project="project" />
     <RunPanel v-if="active === 'run'" :key="project.id" :project="project" />
+    <AnalysisPanel
+      v-if="active === 'analysis'"
+      :key="project.id"
+      :project="project"
+    />
   </article>
 </template>

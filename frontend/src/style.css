@@ -758,3 +758,82 @@ h1 {
 .replay-section .actions {
   margin: 0.8rem 0;
 }
+
+.analysis-panel {
+  margin-top: 1.75rem;
+}
+.analysis-panel > label {
+  display: grid;
+  gap: 0.45rem;
+  max-width: 38rem;
+}
+.analysis-toolbar,
+.research-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.analysis-toolbar {
+  margin: 1.5rem 0;
+  justify-content: space-between;
+}
+.analysis-toolbar small {
+  display: block;
+  margin-top: 0.25rem;
+  color: #536a68;
+}
+.analysis-progress {
+  display: grid;
+  gap: 0.5rem;
+}
+.analysis-progress progress {
+  width: min(100%, 32rem);
+  accent-color: #146659;
+}
+.report-document {
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #d3ded9;
+  border-radius: 0.75rem;
+  background: white;
+}
+.report-section {
+  padding-top: 1rem;
+  border-top: 1px solid #d3ded9;
+  margin-top: 1.3rem;
+}
+.report-section h4 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.report-section p {
+  line-height: 1.7;
+}
+.research-links button {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+}
+.research-source {
+  margin: 0.8rem 0;
+}
+.research-audit {
+  margin-top: 1.2rem;
+  overflow: auto;
+}
+.research-audit summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.research-audit p {
+  overflow-wrap: anywhere;
+}
+.research-audit table {
+  background: white;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.research-audit :is(th, td) {
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid #d3ded9;
+}
