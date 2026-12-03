@@ -1,4 +1,10 @@
-## ADDED Requirements
+# project-governance Specification
+
+## Purpose
+
+定义 EchoSim 从规约、实现到独立验收的证据交接，为后续十二项变更提供统一的产品边界、核查规则和用户终验入口。
+
+## Requirements
 
 ### Requirement: 治理规则与入口可查
 仓库 MUST 通过根规则提供五类工程规则、七类各含检查手段与判据的核查清单，以及保留用户指定 CodeGraph 规则的入口。
