@@ -18,3 +18,23 @@
 python3 reports/bench_state.py --base-url "$ECHOSIM_ORIGIN" \
   --project "$PROJECT_ID" --run "$RUN_ID" --username "$REVIEWER"
 ```
+
+## 公网相同负载与云端复测
+
+2026 年 12 月 3 日，M4 公网基线为 `43d7026640a079d98e1cea802e8f3e16bd01d6cd`，M6 公网受测版本为 `9a00a7b3869cdd1e6aa20d11ed21d39e237d2c54`。三次均读取项目 `a37574ce903643aa9c3f7bb3f3a13115` 的已完成运行 `3aa1e421cd8647c3b345cc7e6c5bbd49`。分析员预先授权复核员，各客户端以登录后的会话复用 HTTPS 连接，20 个并发客户端闭环读取 60 秒。服务部署于 x86_64 云主机，2 个逻辑 CPU、918,016 KiB 系统内存，公网 TLS 通过 Caddy 转发给 FastAPI。
+
+| 测量地点与入口 | 总请求 | 成功 | 失败 | P50 | P95 | 成功吞吐 | 错误率 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 外部 macOS → 公网 HTTPS | 7,202 | 7,202 | 0 | 162.76 ms | 256.94 ms | 119.85 次/秒 | 0.000% |
+| M6 同一外部 macOS → 同一公网 HTTPS | 6,708 | 6,708 | 0 | 170.10 ms | 298.31 ms | 111.53 次/秒 | 0.000% |
+| M6 云服务器客户端 → 同一公网 HTTPS | 6,515 | 6,515 | 0 | 174.84 ms | 291.10 ms | 108.29 次/秒 | 0.000% |
+
+同一外部客户端的 P95 从 256.94 ms 变为 298.31 ms，成功吞吐从 119.85 变为 111.53 次/秒。云服务器上的客户端使用同一脚本、身份、入口及运行，客户端与服务共享计算资源。两次 M6 压测前后，以只读 SQL 查询目标运行的 model_calls 均为 23 条，events 均为 16 条，唯一事件也为 16 条。两次测量期间新增模型调用 0 条。[原始计数与各次测量 JSON](release-verification.json) · [M4 公网负载与 worker 测试](m4-public.md)
+
+从外部机器与云服务器的项目检出目录分别执行相同命令，交互输入只读账号口令。
+
+```sh
+python3 reports/bench_state.py --base-url https://123.56.205.2 \
+  --project a37574ce903643aa9c3f7bb3f3a13115 \
+  --run 3aa1e421cd8647c3b345cc7e6c5bbd49 --username reviewer --clients 20 --duration 60
+```
