@@ -1,0 +1,21 @@
+name: ${COMPOSE_PROJECT_NAME:-echosim-mf}
+services:
+  app:
+    build: .
+    ports:
+      - "${ECHOSIM_BIND:-127.0.0.1}:${ECHOSIM_PORT:-8097}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ECHOSIM_DB_PATH: /var/lib/echosim/echosim.sqlite3
+    volumes:
+      - app-data:/var/lib/echosim
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=3)"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+volumes:
+  app-data:
