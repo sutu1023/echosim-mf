@@ -2,7 +2,7 @@
 
 EchoSim 面向高校舆情分析人员，围绕武大案例，在两个站内模拟平台推演假设公告，并从报告、角色访谈回查依据。
 
-当前可以登录、创建项目、授权复核员，导入武大案例并从中文检索结果回到 PDF 原页。[里程碑与验收导航](docs/acceptance.md) · [独立验收记录](reports/) · [公网 HTTPS 部署](ops/README.md)
+分析员登录后可导入武大案例、构图、建立六类角色、运行双平台推演，并生成报告及访谈。授权复核员可重开运行、回放事件、查看报告和对话。[里程碑与验收导航](docs/acceptance.md) · [独立验收记录](reports/) · [公网 HTTPS 部署](ops/README.md)
 
 ## 快速开始
 
@@ -62,3 +62,25 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 ## 运行与 worker
 
 `make up` 启动同一镜像的 app 和 worker，容器共享 SQLite 持久卷。模型环境变量须同时注入两个服务。开发模式下另开终端用 `PYTHONPATH=backend uv run --frozen python -m echosim.worker` 消费同一 `ECHOSIM_DB_PATH`。启动推演后 HTTP 返回 202，短帖转发与论坛回复可以点开各自平台的关联原帖。
+
+
+## 报告与访谈
+
+完成推演后，在「研判报告」选择同一运行并生成。每一节提供 PDF 原页与模拟发言的回查入口。「查看技能与 MCP 调用记录」列出实际工具调用。选择「深度互动」可向报告提问，或对已参演的一个或多个角色发问。多人调查按角色保存各自的回答、依据与失败原因。
+
+## 在线备份与隔离恢复
+
+项目、PDF 原始字节、页码、事件、报告、对话和账号数据都保存在 SQLite 中。在运行中的 app 容器执行下列命令。每次演练请给备份和副本指定新的文件名。
+
+```sh
+docker compose exec -T app python -m echosim.backup backup --output /var/lib/echosim/snapshots/release.sqlite3
+docker compose exec -T app python -m echosim.backup restore --source /var/lib/echosim/snapshots/release.sqlite3 --output /var/lib/echosim/rehearsal/restored.sqlite3
+```
+
+备份默认读取 `ECHOSIM_DB_PATH`，可用 `--source` 指定本机已有的源库。命令通过 SQLite 在线备份接口读取含 WAL 的一致快照，在临时文件完成完整性及外键校验后，以仅所有者可读写的权限发布到新路径。成功时的单行 JSON 给出文件大小、SHA-256、`integrity_check` 和 `foreign_key_violations`。源库内容包含 PDF 和已保存会话，请将备份放在受限目录。
+
+本地演练可以让单独的 app 进程读取恢复副本，复核项目、原 PDF、历史事件和报告引用。将实际副本绝对路径填入 `ECHOSIM_DB_PATH`，使用与在线实例不同的回环端口。
+
+```sh
+ECHOSIM_DB_PATH=/私有目录/restored.sqlite3 PYTHONPATH=backend uv run --frozen python -m uvicorn echosim.app:app --host 127.0.0.1 --port 8098 --no-access-log
+```
