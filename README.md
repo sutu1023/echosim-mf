@@ -84,3 +84,11 @@ docker compose exec -T app python -m echosim.backup restore --source /var/lib/ec
 ```sh
 ECHOSIM_DB_PATH=/私有目录/restored.sqlite3 PYTHONPATH=backend uv run --frozen python -m uvicorn echosim.app:app --host 127.0.0.1 --port 8098 --no-access-log
 ```
+
+使用同一获授权账号分别读取在线服务和恢复服务。下列命令会提示输入口令，并核对原 PDF、物理第 7 页、16 个事件、报告引用、MCP 记录及三类对话。将 `PROJECT_ID` 和 `RUN_ID` 替换为目标项目及其已完成的四轮运行。
+
+```sh
+python3 ops/verify_readback.py --base-url "$ECHOSIM_ORIGIN" --project "$PROJECT_ID" --run "$RUN_ID" --username reviewer > live.json
+python3 ops/verify_readback.py --base-url http://127.0.0.1:8098 --project "$PROJECT_ID" --run "$RUN_ID" --username reviewer > restored.json
+diff -u live.json restored.json
+```
