@@ -1,3 +1,7 @@
+## Purpose
+
+让参与者能够从干净检出启动可诊断的服务，重启保留数据，并通过真实 GitHub 合并门禁核对候选版本的质量与安全。
+
 ## ADDED Requirements
 
 ### Requirement: 可复现启动及重启
