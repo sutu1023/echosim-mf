@@ -15,6 +15,7 @@ from .projects import router as project_router
 from .evidence_api import router as evidence_router
 from .graph import router as graph_router
 from .environment import router as environment_router
+from .runs import router as run_router
 from .model import ChatModel
 
 
@@ -28,6 +29,7 @@ def create_app(db_path: Path | None = None, *, model=None):
 
     api = FastAPI(title="EchoSim", lifespan=lifespan, docs_url=None, redoc_url=None)
     api.state.db_path = path
+    api.state.enqueue_hook = None
     api.state.model = model if model is not None else ChatModel()
     @api.middleware("http")
     async def same_origin_writes(request: Request, call_next):
@@ -72,6 +74,7 @@ def create_app(db_path: Path | None = None, *, model=None):
     api.include_router(evidence_router)
     api.include_router(graph_router)
     api.include_router(environment_router)
+    api.include_router(run_router)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"
     if frontend.is_dir():

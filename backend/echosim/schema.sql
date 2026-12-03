@@ -71,3 +71,16 @@ CREATE TABLE IF NOT EXISTS model_calls (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS calls_scope ON model_calls(project_id,run_id,purpose);
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), environment_id TEXT NOT NULL REFERENCES artifacts(id),
+    idempotency_key TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','completed','failed')),
+    rounds INTEGER NOT NULL, total_steps INTEGER NOT NULL, completed_steps INTEGER NOT NULL DEFAULT 0, error TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE(project_id,idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS runs_project_date ON runs(project_id,created_at);
+CREATE TABLE IF NOT EXISTS jobs (
+    run_id TEXT PRIMARY KEY REFERENCES runs(id), status TEXT NOT NULL DEFAULT 'queued', lease_owner TEXT,
+    lease_until REAL NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS jobs_available ON jobs(status,lease_until);
