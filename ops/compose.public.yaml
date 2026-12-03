@@ -1,11 +1,15 @@
+x-model-runtime: &model-runtime
+  image: ${ECHOSIM_IMAGE:?Set the verified application image}
+  env_file:
+    - path: ${ECHOSIM_MODEL_ENV:-.env.model}
+      required: false
 services:
   app:
-    image: ${ECHOSIM_IMAGE:?Set the verified application image}
-    env_file:
-      - path: ${ECHOSIM_MODEL_ENV:-.env.model}
-        required: false
+    <<: *model-runtime
     environment:
       ECHOSIM_SECURE_COOKIES: "true"
+  worker:
+    <<: *model-runtime
   gateway:
     image: caddy:2.11.9-alpine
     restart: unless-stopped

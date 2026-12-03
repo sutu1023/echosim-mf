@@ -58,3 +58,7 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 从项目页检索「校方作出处分的时间线」，前三条应包含物理第 7 页。对应服务位于 `/api/v1/projects/{id}/documents`、`/evidence/search?q=...` 和 `/documents/{document_id}/pages/{page}`。已授权复核员可以检索和阅读；写入要求该项目分析员身份。
 
 图谱与后续智能体使用兼容 Chat Completions 的服务端设置 `LLM_BASE_URL`、`LLM_MODEL_NAME`、`LLM_API_KEY`，可选超时 `LLM_TIMEOUT_SECONDS`。将其放入仅服务端可读的部署环境或私有 env 文件。模型不可用时可继续阅读既有材料与已发布版本。项目页「图谱构建」会真实调用模型，节点和关系均可点击回查原文。
+
+## 运行与 worker
+
+`make up` 启动同一镜像的 app 和 worker，容器共享 SQLite 持久卷。模型环境变量须同时注入两个服务。开发模式下另开终端用 `PYTHONPATH=backend uv run --frozen python -m echosim.worker` 消费同一 `ECHOSIM_DB_PATH`。启动推演后 HTTP 返回 202，短帖转发与论坛回复可以点开各自平台的关联原帖。

@@ -1,0 +1,61 @@
+from fastapi import APIRouter, Request
+
+from .access import audit, error, project_for
+from .db import connect
+from .environment import snapshot
+from .runs import get_run
+from .simulation import read_events
+
+router = APIRouter(prefix="/api/v1/projects/{project_id}/runs/{run_id}")
+
+
+@router.get("/events")
+def events(request: Request, project_id: str, run_id: str):
+    project_for(request, project_id, "event.list")
+    get_run(request.app.state.db_path, project_id, run_id)
+    return read_events(request.app.state.db_path, project_id, run_id)
+
+
+@router.get("/events/{event_id}")
+def one_event(request: Request, project_id: str, run_id: str, event_id: str):
+    project_for(request, project_id, "event.read")
+    get_run(request.app.state.db_path, project_id, run_id)
+    rows = read_events(request.app.state.db_path, project_id, run_id)
+    event = next((e for e in rows if e["id"] == event_id), None)
+    if not event:
+        raise error(404, "event_not_found", "找不到本次运行的发言。")
+    return event
+
+
+@router.get("/replay")
+def replay(request: Request, project_id: str, run_id: str):
+    project_for(request, project_id, "run.replay")
+    path = request.app.state.db_path
+    run = get_run(path, project_id, run_id)
+    if run["status"] != "completed":
+        raise error(409, "run_incomplete", "运行完成后可回放完整记录。")
+    return {
+        "run": run,
+        "environment": snapshot(path, project_id, run["environment_id"]),
+        "events": read_events(path, project_id, run_id),
+    }
+
+
+@router.post("/resume", status_code=202)
+def resume(request: Request, project_id: str, run_id: str):
+    user, _ = project_for(request, project_id, "run.resume", write=True)
+    path = request.app.state.db_path
+    get_run(path, project_id, run_id)
+    with connect(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        changed = conn.execute(
+            "UPDATE jobs SET status='queued',lease_owner=NULL,lease_until=0 WHERE run_id=? AND status='failed'",
+            (run_id,),
+        )
+        if changed.rowcount:
+            conn.execute(
+                "UPDATE runs SET status='queued',error=NULL WHERE project_id=? AND id=?",
+                (project_id, run_id),
+            )
+    audit(request, "run.resume", "accepted", user_id=user["id"], project_id=project_id)
+    return get_run(path, project_id, run_id)
