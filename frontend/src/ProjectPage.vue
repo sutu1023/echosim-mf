@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EvidencePanel from './EvidencePanel.vue'
 import { ref, watch } from 'vue'
 import { api, messageOf, roleName, type Project } from './api'
 
@@ -106,5 +107,6 @@ async function share() {
       <span>创建时间</span
       ><time>{{ new Date(project.created_at).toLocaleString('zh-CN') }}</time>
     </div>
+    <EvidencePanel :key="project.id" :project="project" />
   </article>
 </template>

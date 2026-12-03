@@ -48,3 +48,11 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 分析员登录后选择「新建项目」并命名，从项目页选择「授权复核员」填写已有的复核员账号。该账号随后可在自己的项目列表中打开只读副本视图。登录和项目分别使用 `/api/v1/auth`、`/api/v1/projects`；接口记录请求标识，可在 audit_events 表核对访问判定。注销即撤销服务端会话。公网 HTTPS 部署在私有配置中设置 `ECHOSIM_SECURE_COOKIES=true`，本地回环 HTTP 保持默认。
 
 开发机执行管理命令可使用 `PYTHONPATH=backend uv run --frozen python -m echosim.manage create-user` 并附上以上账号参数。受保护的自动化部署可用 `--password-stdin` 从既有密钥管道输入口令。
+
+## 武大材料与证据检索
+
+项目详情提供「载入武大案例」和「上传 PDF」。两者按同一份原始字节计算指纹，在当前项目内去重并抽取物理页原文。来源阅读器接受任意有效页码，点击命中可回查所在页，或在浏览器中打开完整 PDF。
+
+`make up` 构建镜像时校验官方案例。`make test` 也自动准备同一文件。离线开发可先运行 `uv run --frozen python scripts/fetch_case.py --source "/已有文件的绝对路径.pdf"`。上传上限为每文件 10 MiB、250 页，需要有文本层。
+
+从项目页检索「校方作出处分的时间线」，前三条应包含物理第 7 页。对应服务位于 `/api/v1/projects/{id}/documents`、`/evidence/search?q=...` 和 `/documents/{document_id}/pages/{page}`。已授权复核员可以检索和阅读；写入要求该项目分析员身份。

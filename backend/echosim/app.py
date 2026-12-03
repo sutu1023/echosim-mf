@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from .db import connect, database_path, health_failure_reason, initialize
 from .observability import log_event, request_log
 from .projects import router as project_router
+from .evidence_api import router as evidence_router
 
 
 def create_app(db_path: Path | None = None):
@@ -64,6 +65,7 @@ def create_app(db_path: Path | None = None):
             return JSONResponse({"service": "echosim-mf", "status": "unavailable", "database": "unavailable"}, status_code=503)
 
     api.include_router(project_router)
+    api.include_router(evidence_router)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"
     if frontend.is_dir():

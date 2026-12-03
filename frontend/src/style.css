@@ -518,3 +518,101 @@ h1 {
     padding: 17px;
   }
 }
+.panel-title,
+.search-line,
+.reader-controls,
+.source-text header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.panel-note {
+  margin: 0.55rem 0 1rem;
+  line-height: 1.65;
+  color: #596e62;
+}
+.evidence-panel .notice,
+.evidence-panel .error {
+  margin-top: 0.8rem;
+}
+.evidence-panel h3 {
+  margin: 1.5rem 0 0.65rem;
+  font-size: 1.03rem;
+}
+.document-list,
+.hit-list {
+  padding: 0;
+  list-style: none;
+}
+.document-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid #e1e7df;
+}
+.document-list small {
+  display: block;
+  margin-top: 0.3rem;
+  color: #68786d;
+}
+.hit-list li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #e1e7df;
+}
+.hit-list button {
+  text-align: left;
+  padding: 0.3rem 0;
+  border: none;
+  color: #285a41;
+}
+.hit-list p {
+  color: #55665d;
+  white-space: normal;
+  font-size: 0.91rem;
+  line-height: 1.7;
+}
+.reader {
+  border-top: 1px solid #e1e7df;
+  margin-top: 1.3rem;
+}
+.reader-controls {
+  flex-wrap: wrap;
+  align-items: end;
+}
+.reader-controls label:first-child {
+  flex: 1;
+  min-width: 160px;
+}
+.reader-controls label:nth-child(2) {
+  width: 90px;
+}
+.source-text {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #f5f7f2;
+  border-radius: 0.75rem;
+}
+.source-text header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.source-text p {
+  max-height: 22rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  margin-top: 0.75rem;
+  font-size: 0.92rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(100%);
+  padding: 0;
+  border: none;
+}

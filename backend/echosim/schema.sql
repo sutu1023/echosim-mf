@@ -33,3 +33,28 @@ CREATE TABLE IF NOT EXISTS audit_events (
     result TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS audit_request ON audit_events(request_id);
+CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    page_count INTEGER NOT NULL,
+    byte_count INTEGER NOT NULL,
+    original BLOB NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE(project_id, sha256)
+);
+CREATE TABLE IF NOT EXISTS document_pages (
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY(document_id, page)
+);
+CREATE TABLE IF NOT EXISTS evidence_chunks (
+    id TEXT NOT NULL UNIQUE,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL,
+    text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chunks_by_document ON evidence_chunks(document_id, page);
+CREATE VIRTUAL TABLE IF NOT EXISTS evidence_fts USING fts5(tokens);
