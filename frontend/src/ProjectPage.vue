@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import EvidencePanel from './EvidencePanel.vue'
 import GraphPanel from './GraphPanel.vue'
+import CastPanel from './CastPanel.vue'
 import { ref, watch } from 'vue'
 import { api, messageOf, roleName, type Project } from './api'
 
@@ -10,6 +11,7 @@ const active = ref('evidence')
 const steps = [
   { id: 'evidence', label: '材料来源' },
   { id: 'graph', label: '图谱构建' },
+  { id: 'cast', label: '环境搭建' },
 ]
 const editing = ref(false)
 const name = ref('')
@@ -133,5 +135,6 @@ async function share() {
       :key="project.id"
       :project="project"
     />
+    <CastPanel v-if="active === 'cast'" :key="project.id" :project="project" />
   </article>
 </template>

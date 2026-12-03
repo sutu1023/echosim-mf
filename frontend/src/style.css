@@ -667,3 +667,44 @@ h1 {
 .graph-list button {
   padding: 0.4rem 0.7rem;
 }
+.history-selector {
+  margin: 1rem 0;
+  max-width: 460px;
+}
+.scenario-box {
+  margin: 1rem 0;
+  padding: 1.1rem;
+  border-radius: 0.8rem;
+  background: #eef3e9;
+}
+.scenario-box h3 {
+  margin: 0.7rem 0;
+}
+.scenario-box small {
+  margin-top: 0.6rem;
+  display: block;
+  color: #56705d;
+}
+.cast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.cast-card {
+  padding: 15px;
+  border: 1px solid #dce6d9;
+  border-radius: 10px;
+}
+.cast-card h4 {
+  margin: 0.65rem 0;
+}
+.cast-card p {
+  margin: 0.5rem 0;
+  color: #4d6357;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+.cast-card button {
+  padding: 4px 8px;
+  font-size: 12px;
+}

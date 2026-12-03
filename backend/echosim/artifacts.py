@@ -59,7 +59,17 @@ def generate(request, project, kind, build, scope=""):
             "UPDATE artifacts SET status='complete',content=? WHERE id=?",
             (json.dumps(content, ensure_ascii=False), version),
         )
-    return stage(path, project, kind, scope)
+        attempt = conn.execute(
+            "SELECT id,status,model,request_id,error,created_at FROM artifacts WHERE id=?",
+            (version,),
+        ).fetchone()
+    return {
+        "status": "complete",
+        "attempt": dict(attempt),
+        "version_id": version,
+        "model": model.name,
+        "content": content,
+    }
 
 
 def require_text(item, key, maximum=600):
