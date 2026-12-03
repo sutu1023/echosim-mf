@@ -11,6 +11,9 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv==0.13.6
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
+COPY fixtures fixtures
+COPY scripts/fetch_case.py scripts/fetch_case.py
+RUN python scripts/fetch_case.py
 COPY backend backend
 COPY --from=web /build/dist frontend/dist
 RUN useradd -r -u 10001 runner && mkdir -p /var/lib/echosim && chown runner /var/lib/echosim

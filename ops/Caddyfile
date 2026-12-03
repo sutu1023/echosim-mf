@@ -1,0 +1,15 @@
+{
+	default_sni {$ECHOSIM_PUBLIC_IP}
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$ECHOSIM_PUBLIC_IP} {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+		}
+	}
+	reverse_proxy app:8000
+}

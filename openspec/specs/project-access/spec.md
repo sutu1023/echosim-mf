@@ -1,4 +1,10 @@
-## ADDED Requirements
+# project-access Specification
+
+## Purpose
+
+明确分析员与复核员如何访问自己获授权的项目，将身份与逐项目读写授权贯彻到正常页面、直接 API 请求和操作审计。
+
+## Requirements
 
 ### Requirement: 项目会话与正常业务入口
 系统 MUST 让分析员使用有效凭证登录、创建项目、重新打开持久化项目，并让获授权的复核员从正常入口读取项目。

@@ -13,6 +13,7 @@ web:
 	npm run build --prefix frontend
 
 test:
+	uv run --frozen --python 3.12 scripts/fetch_case.py
 	uv run --frozen --python 3.12 pytest -q
 
 check: web test

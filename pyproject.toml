@@ -2,7 +2,12 @@
 name = "echosim-mf"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi>=0.165,<0.166", "uvicorn>=0.55,<0.56"]
+dependencies = [
+    "fastapi>=0.165,<0.166",
+    "pypdf>=7.2,<8",
+    "python-multipart>=0.0.34,<0.1",
+    "uvicorn>=0.55,<0.56",
+]
 
 [dependency-groups]
 dev = ["pytest>=9,<10", "httpx>=0.28,<0.30", "pip-audit>=2.10,<3"]
