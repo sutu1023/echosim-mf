@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EventFeed from './EventFeed.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 
@@ -128,5 +129,11 @@ onUnmounted(() => window.clearInterval(timer))
       <p v-if="current.error" class="error">{{ current.error }}</p>
     </div>
     <p v-else class="empty">此项目尚无运行。</p>
+    <EventFeed
+      v-if="current"
+      :project-id="project.id"
+      :run-id="current.run_id"
+      :progress="current.completed_steps"
+    />
   </section>
 </template>

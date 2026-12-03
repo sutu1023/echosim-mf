@@ -708,3 +708,39 @@ h1 {
   padding: 4px 8px;
   font-size: 12px;
 }
+.event-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+.event-columns > section {
+  background: #f3f6f0;
+  padding: 13px;
+  border-radius: 10px;
+}
+.event-columns h4 {
+  margin: 0.2rem 0 1rem;
+}
+.event-card {
+  padding: 12px;
+  background: white;
+  border: 1px solid #dce5d8;
+  border-radius: 9px;
+  margin: 0.6rem 0;
+}
+.event-card small,
+.event-card strong {
+  display: block;
+}
+.event-card small {
+  color: #66806d;
+  font-size: 12px;
+}
+.event-card p {
+  margin: 0.45rem 0;
+  line-height: 1.6;
+}
+.event-card button {
+  padding: 3px 7px;
+  font-size: 12px;
+}

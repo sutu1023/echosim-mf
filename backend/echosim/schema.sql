@@ -84,3 +84,11 @@ CREATE TABLE IF NOT EXISTS jobs (
     lease_until REAL NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS jobs_available ON jobs(status,lease_until);
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs(id),ordinal INTEGER NOT NULL,
+    platform TEXT NOT NULL,round INTEGER NOT NULL,role_id TEXT NOT NULL,category TEXT NOT NULL,kind TEXT NOT NULL,
+    text TEXT NOT NULL,parent_id TEXT REFERENCES events(id),source_id TEXT NOT NULL,
+    visible_ids TEXT NOT NULL,memory_ids TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),UNIQUE(run_id,ordinal)
+);
+CREATE INDEX IF NOT EXISTS events_channel ON events(run_id,platform,ordinal);
