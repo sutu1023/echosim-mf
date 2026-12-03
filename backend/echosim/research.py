@@ -13,11 +13,12 @@ from .db import connect
 from .mcp_tools import SERVER_NAME, Scope
 from .model import ModelFailure
 
-SKILL = json.loads(
-    (Path(__file__).parent / "skills/opinion-assessment/v1.json").read_text(
-        encoding="utf-8"
-    )
-)
+SKILL_DIRECTORY = Path(__file__).parent / "skills/opinion-assessment"
+revision = json.loads((SKILL_DIRECTORY / "v1.1.json").read_text(encoding="utf-8"))
+SKILL = {
+    **json.loads((SKILL_DIRECTORY / revision["extends"]).read_text(encoding="utf-8")),
+    **revision,
+}
 SKILL_ID = SKILL["id"]
 SKILL_NAME = SKILL["name"]
 SKILL_VERSION = SKILL["version"]
@@ -82,6 +83,7 @@ async def retrieve(scope, request_id, query):
             "ECHOSIM_MCP_PROJECT": scope.project,
             "ECHOSIM_MCP_RUN": scope.run,
             "ECHOSIM_MCP_USER": scope.user,
+            "ECHOSIM_MCP_ROLE": scope.role or "",
         },
     )
     operation, tool = "initialize", ""

@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 import ReportDetail from './ReportDetail.vue'
+import DialoguePanel from './DialoguePanel.vue'
 import type { AnalysisRun } from './research'
-const props = defineProps<{ project: Project }>()
+const emit = defineEmits<{ openDialogue: [] }>()
+const props = defineProps<{ project: Project; view: 'analysis' | 'dialogue' }>()
 const runs = ref<AnalysisRun[]>([])
 const selected = ref('')
 const loaded = ref(false)
@@ -28,7 +30,9 @@ onMounted(async () => {
 </script>
 <template>
   <section class="analysis-panel">
-    <div class="panel-title"><h2>研判报告</h2></div>
+    <div class="panel-title">
+      <h2>{{ view === 'dialogue' ? '深度互动' : '研判报告' }}</h2>
+    </div>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <label v-if="runs.length"
       >选择分析运行<select v-model="selected">
@@ -43,6 +47,18 @@ onMounted(async () => {
     <p v-else-if="loaded && !problem" class="muted">
       项目尚无运行。请先从“开始模拟”创建推演。
     </p>
-    <ReportDetail v-if="run" :key="run.run_id" :project="project" :run="run" />
+    <DialoguePanel
+      v-if="run && view === 'dialogue'"
+      :key="run.run_id"
+      :project="project"
+      :run="run"
+    />
+    <ReportDetail
+      @open-dialogue="emit('openDialogue')"
+      v-else-if="run"
+      :key="run.run_id"
+      :project="project"
+      :run="run"
+    />
   </section>
 </template>

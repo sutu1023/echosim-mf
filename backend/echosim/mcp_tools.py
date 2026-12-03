@@ -14,7 +14,7 @@ from .evidence import search
 from .simulation import read_events
 
 SERVER_NAME = "echosim-evidence"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 
 
 @dataclass(frozen=True)
@@ -23,14 +23,16 @@ class Scope:
     project: str
     run: str
     user: str
+    role: str | None = None
 
     def authorized(self):
         with connect(self.path) as conn:
             return (
                 conn.execute(
                     """SELECT 1 FROM members m JOIN runs r ON r.project_id=m.project_id
-                   WHERE m.user_id=? AND m.project_id=? AND r.id=? AND r.status='completed'""",
-                    (self.user, self.project, self.run),
+                   WHERE m.user_id=? AND m.project_id=? AND r.id=? AND r.status='completed'
+                   AND (? IS NULL OR EXISTS(SELECT 1 FROM events e WHERE e.run_id=r.id AND e.role_id=?))""",
+                    (self.user, self.project, self.run, self.role, self.role),
                 ).fetchone()
                 is not None
             )
@@ -72,17 +74,61 @@ def response(data, failed=False):
     )
 
 
+def visible_events(scope):
+    events = read_events(scope.path, scope.project, scope.run)
+    if not scope.role:
+        return events
+    allowed = set()
+    for own in events:
+        if own["role_id"] == scope.role:
+            allowed.update([own["id"], *own["visible_ids"], *own["memory_ids"]])
+    return [
+        {
+            **item,
+            "memory_ids": item["memory_ids"] if item["role_id"] == scope.role else [],
+            "visible_ids": item["visible_ids"] if item["role_id"] == scope.role else [],
+            "source_id": item["source_id"] if item["role_id"] == scope.role else None,
+            "parent_id": item["parent_id"] if item["parent_id"] in allowed else None,
+        }
+        for item in events
+        if item["id"] in allowed
+    ]
+
+
+def visible_sources(scope, query):
+    hits = search(scope.path, scope.project, query, limit=8)
+    if not scope.role:
+        return hits
+    # The original decisions were given these sources. Keep their stable chunk IDs pinned.
+    source_ids = {
+        e["source_id"] for e in visible_events(scope) if e["role_id"] == scope.role
+    }
+    if not source_ids:
+        return []
+    placeholders = ",".join("?" for _ in source_ids)
+    with connect(scope.path) as conn:
+        rows = conn.execute(
+            f"""SELECT c.id,c.document_id,c.page,c.text,d.filename FROM evidence_chunks c
+            JOIN documents d ON d.id=c.document_id WHERE d.project_id=? AND c.id IN ({placeholders}) ORDER BY c.id""",
+            (scope.project, *sorted(source_ids)),
+        ).fetchall()
+    ranked = {row["id"]: row for row in hits if row["id"] in source_ids}
+    for row in rows:
+        ranked.setdefault(row["id"], dict(row))
+    return list(ranked.values())[:8]
+
+
 def dispatch(scope, name, arguments):
     if not scope.authorized():
         return response({"code": "scope_denied"}, True)
     if name == "search_evidence" and set(arguments) == {"query"}:
         query = arguments["query"]
         if isinstance(query, str) and 0 < len(query.strip()) <= 500:
-            return response(search(scope.path, scope.project, query.strip(), limit=8))
+            return response(visible_sources(scope, query.strip()))
     if name == "read_run_events" and set(arguments) <= {"event_id"}:
         event_id = arguments.get("event_id")
         if event_id is None or isinstance(event_id, str) and 0 < len(event_id) <= 120:
-            events = read_events(scope.path, scope.project, scope.run)
+            events = visible_events(scope)
             return response(
                 [
                     event
@@ -118,6 +164,7 @@ if __name__ == "__main__":
                 os.environ["ECHOSIM_MCP_PROJECT"],
                 os.environ["ECHOSIM_MCP_RUN"],
                 os.environ["ECHOSIM_MCP_USER"],
+                os.getenv("ECHOSIM_MCP_ROLE") or None,
             )
         )
     )

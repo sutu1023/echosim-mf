@@ -16,6 +16,7 @@ const steps = [
   { id: 'cast', label: '环境搭建' },
   { id: 'run', label: '开始模拟' },
   { id: 'analysis', label: '研判报告' },
+  { id: 'dialogue', label: '深度互动' },
 ]
 const editing = ref(false)
 const name = ref('')
@@ -142,7 +143,9 @@ async function share() {
     <CastPanel v-if="active === 'cast'" :key="project.id" :project="project" />
     <RunPanel v-if="active === 'run'" :key="project.id" :project="project" />
     <AnalysisPanel
-      v-if="active === 'analysis'"
+      @open-dialogue="active = 'dialogue'"
+      v-if="active === 'analysis' || active === 'dialogue'"
+      :view="active"
       :key="project.id"
       :project="project"
     />

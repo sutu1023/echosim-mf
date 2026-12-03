@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 import ResearchReferences from './ResearchReferences.vue'
 import { type AnalysisRun, type ReportStage, type Skill } from './research'
+const emit = defineEmits<{ openDialogue: [] }>()
 const props = defineProps<{ project: Project; run: AnalysisRun }>()
 const base = '/projects/' + props.project.id
 const uri = base + '/runs/' + props.run.run_id + '/report'
@@ -77,8 +78,7 @@ onUnmounted(() => {
           :disabled="toggling || busy || data.status === 'running'"
           @click="toggle"
         >
-          {{ data.skill.enabled ? '停用技能' : '启用技能' }}</button
-        ><button
+          {{ data.skill.enabled ? '停用技能' : '启用技能' }}</button><button
           class="primary"
           :disabled="
             busy ||
@@ -140,6 +140,13 @@ onUnmounted(() => {
         />
       </section>
     </article>
+    <button
+      v-if="data.content"
+      class="report-dialogue-link"
+      @click="emit('openDialogue')"
+    >
+      查看报告追问与对话
+    </button>
     <details v-if="data.attempt" class="research-audit">
       <summary>查看技能与 MCP 调用记录</summary>
       <p>请求 {{ data.attempt.request_id }} · 运行 {{ run.run_id }}</p>

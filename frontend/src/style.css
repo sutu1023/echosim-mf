@@ -837,3 +837,83 @@ h1 {
   text-align: left;
   border-bottom: 1px solid #d3ded9;
 }
+
+.dialogue-form {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  background: #f6f9f7;
+  padding: 1.2rem;
+  border-radius: 0.75rem;
+}
+.dialogue-form > label {
+  display: grid;
+  gap: 0.4rem;
+}
+.dialogue-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid #bccdc6;
+  border-radius: 0.45rem;
+  padding: 0.7rem;
+  font: inherit;
+  background: white;
+}
+.dialogue-modes,
+.dialogue-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.5rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.dialogue-form legend {
+  margin-bottom: 0.45rem;
+  font-weight: 650;
+}
+.dialogue-form fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.dialogue-form fieldset input {
+  width: auto;
+  margin: 0;
+  accent-color: #146659;
+}
+.dialogue-item {
+  padding: 1.2rem;
+  background: white;
+  border: 1px solid #d3ded9;
+  border-radius: 0.75rem;
+  margin: 1rem 0;
+}
+.dialogue-item header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dialogue-item :is(time, footer),
+.dialogue-answer small {
+  color: #536a68;
+  font-size: 0.83rem;
+}
+.dialogue-item h4 {
+  font-size: 1.04rem;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.dialogue-answer {
+  border-top: 1px solid #d3ded9;
+  padding: 0.8rem 0;
+}
+.dialogue-answer > small {
+  margin-left: 0.65rem;
+}
+.dialogue-answer > p {
+  line-height: 1.7;
+}

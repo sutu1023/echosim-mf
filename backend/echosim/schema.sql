@@ -108,3 +108,16 @@ CREATE INDEX IF NOT EXISTS research_by_request ON research_traces(project_id,run
 CREATE TABLE IF NOT EXISTS report_progress (
     request_id TEXT PRIMARY KEY, phase TEXT NOT NULL, completed INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS dialogues (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), run_id TEXT NOT NULL REFERENCES runs(id),
+    user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL CHECK(kind IN ('report','interview','survey')),
+    question TEXT NOT NULL, model TEXT NOT NULL, skill_version TEXT NOT NULL, report_version TEXT,
+    request_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS dialogues_scope ON dialogues(project_id,run_id);
+CREATE TABLE IF NOT EXISTS dialogue_answers (
+    id TEXT PRIMARY KEY, dialogue_id TEXT NOT NULL REFERENCES dialogues(id), role_id TEXT, label TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','answered','insufficient','failed')), text TEXT NOT NULL DEFAULT '',
+    references_json TEXT NOT NULL DEFAULT '[]', error_code TEXT, trace_id TEXT NOT NULL
+);
