@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import EventFeed from './EventFeed.vue'
+import ReplayPanel from './ReplayPanel.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 
@@ -30,14 +31,41 @@ const busy = ref(false),
   problem = ref('')
 const keyStorage = 'echosim-mf:launch:' + props.project.id
 let timer: number | undefined
-async function reveal(id: string) {
-  const run = await api<Run>(base + '/runs/' + id)
-  if (!current.value || current.value.run_id === id) current.value = run
+const selectedRun = ref('')
+let selectionRevision = 0
+let polling = false
+
+async function reveal(id: string, revision: number) {
+  try {
+    const run = await api<Run>(base + '/runs/' + id)
+    if (revision === selectionRevision && selectedRun.value === id)
+      current.value = run
+  } catch (cause) {
+    if (revision === selectionRevision && selectedRun.value === id)
+      problem.value = messageOf(cause)
+  }
 }
+
 async function choose(id: string) {
+  const revision = ++selectionRevision
+  selectedRun.value = id
   current.value = null
-  await reveal(id)
+  problem.value = ''
+  await reveal(id, revision)
 }
+
+async function retry() {
+  if (!current.value) return
+  const id = current.value.run_id,
+    revision = selectionRevision
+  try {
+    await api(base + '/runs/' + id + '/resume', { method: 'POST' })
+    if (revision === selectionRevision) await reveal(id, revision)
+  } catch (cause) {
+    if (revision === selectionRevision) problem.value = messageOf(cause)
+  }
+}
+
 async function load() {
   envs.value = await api(base + '/environments')
   selectedEnv.value = envs.value[0]?.id || ''
@@ -59,7 +87,7 @@ async function start() {
       body: { environment_id: selectedEnv.value, idempotency_key: pending.key },
     })
     sessionStorage.removeItem(keyStorage)
-    current.value = run
+    await choose(run.run_id)
     runs.value = await api(base + '/runs')
   } catch (cause) {
     problem.value = messageOf(cause)
@@ -71,8 +99,12 @@ onMounted(() => {
   load().catch((cause) => (problem.value = messageOf(cause)))
   timer = window.setInterval(() => {
     const run = current.value
-    if (run && ['queued', 'running'].includes(run.status))
-      reveal(run.run_id).catch((cause) => (problem.value = messageOf(cause)))
+    if (run && !polling && ['queued', 'running'].includes(run.status)) {
+      polling = true
+      reveal(run.run_id, selectionRevision).finally(() => {
+        polling = false
+      })
+    }
   }, 1500)
 })
 onUnmounted(() => window.clearInterval(timer))
@@ -107,7 +139,7 @@ onUnmounted(() => window.clearInterval(timer))
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <label v-if="runs.length" class="history-selector"
       >历史运行<select
-        :value="current?.run_id"
+        :value="selectedRun"
         @change="choose(($event.target as HTMLSelectElement).value)"
       >
         <option v-for="r in runs" :key="r.run_id" :value="r.run_id">
@@ -127,8 +159,20 @@ onUnmounted(() => window.clearInterval(timer))
         :value="current.completed_steps"
       ></progress>
       <p v-if="current.error" class="error">{{ current.error }}</p>
+      <button
+        v-if="current.status === 'failed' && project.role === 'analyst'"
+        @click="retry"
+      >
+        从检查点重试
+      </button>
     </div>
     <p v-else class="empty">此项目尚无运行。</p>
+    <ReplayPanel
+      v-if="current?.status === 'completed'"
+      :key="current.run_id"
+      :run-id="current.run_id"
+      :project-id="project.id"
+    />
     <EventFeed
       v-if="current"
       :project-id="project.id"

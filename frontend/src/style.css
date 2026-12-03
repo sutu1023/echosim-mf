@@ -744,3 +744,17 @@ h1 {
   padding: 3px 7px;
   font-size: 12px;
 }
+.replay-section {
+  padding: 1rem 0;
+  border-bottom: 1px solid #dce6d9;
+}
+.replay-section details {
+  margin: 0.5rem 0 1rem;
+  color: #4d6955;
+}
+.replay-section summary {
+  cursor: pointer;
+}
+.replay-section .actions {
+  margin: 0.8rem 0;
+}

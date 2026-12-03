@@ -22,7 +22,7 @@ def main():
     log_event("worker.started", worker_id=owner)
     while True:
         processed = work_once(
-            path, model, owner, float(os.getenv("ECHOSIM_LEASE_SECONDS", "90"))
+            path, model, owner, float(os.getenv("ECHOSIM_LEASE_SECONDS", "12"))
         )
         if args.once:
             return

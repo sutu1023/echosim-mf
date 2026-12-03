@@ -2,6 +2,8 @@
 
 import json
 import time
+from contextlib import contextmanager
+from threading import Event, Thread
 from uuid import uuid4
 
 from .artifacts import require_text
@@ -167,27 +169,51 @@ def commit_event(path, job, owner, data, actor, text, parent, visible, memory):
     return True
 
 
-def work_once(path, model, owner, lease_seconds=90):
+@contextmanager
+def keep_lease(path, run_id, owner, seconds):
+    stopped = Event()
+
+    def renew():
+        while not stopped.wait(max(0.25, seconds / 3)):
+            with connect(path) as conn:
+                changed = conn.execute(
+                    "UPDATE jobs SET lease_until=? WHERE run_id=? AND lease_owner=? AND status='running'",
+                    (time.time() + seconds, run_id, owner),
+                )
+                if not changed.rowcount:
+                    return
+
+    heartbeat = Thread(target=renew, name="run-lease", daemon=True)
+    heartbeat.start()
+    try:
+        yield
+    finally:
+        stopped.set()
+        heartbeat.join()
+
+
+def work_once(path, model, owner, lease_seconds=12):
     job = claim(path, owner, lease_seconds)
     if not job:
         return False
     run_id = job["run_id"]
     request_id = uuid4().hex
     try:
-        data, actor, targets, visible, memory = decision_context(path, job)
-        result = ask(
-            path,
-            model,
-            job["project_id"],
-            "decision",
-            DECISION_PROMPT,
-            data,
-            request_id,
-            max_tokens=550,
-            run_id=run_id,
-        )
-        text, parent = validate_action(result, data, targets)
-        commit_event(path, job, owner, data, actor, text, parent, visible, memory)
+        with keep_lease(path, run_id, owner, lease_seconds):
+            data, actor, targets, visible, memory = decision_context(path, job)
+            result = ask(
+                path,
+                model,
+                job["project_id"],
+                "decision",
+                DECISION_PROMPT,
+                data,
+                request_id,
+                max_tokens=550,
+                run_id=run_id,
+            )
+            text, parent = validate_action(result, data, targets)
+            commit_event(path, job, owner, data, actor, text, parent, visible, memory)
     except ModelFailure as exc:
         with connect(path) as conn:
             conn.execute("BEGIN IMMEDIATE")
