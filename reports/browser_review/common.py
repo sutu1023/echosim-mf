@@ -26,6 +26,10 @@ def verify_source(page, section, project, citation):
 
 def login_demo(page, base, role="复核员"):
     page.goto(base)
+    return enter_demo(page, base, role)
+
+
+def enter_demo(page, base, role="复核员"):
     with page.expect_response(lambda r: r.url.endswith("/api/v1/auth/demo") and r.request.method == "POST") as registration:
         page.get_by_role("button", name="以" + role + "体验").click()
     response = registration.value
