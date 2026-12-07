@@ -70,6 +70,8 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 
 ## 报告与访谈
 
+分析员与项目复核员都可在已发布的报告详情选择「导出 PDF」。文件保留当前显示的版本，点击正文引用可离线跳到材料原文或对应的模拟发言。镜像内已安装 Pango 和 Noto CJK 字体。本地 Debian/Ubuntu 安装 `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk`；macOS 使用 `brew install pango font-noto-sans-cjk-sc`，开发进程启动前执行 `export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"`。
+
 完成推演后，在「研判报告」选择同一运行并生成。每一节提供 PDF 原页与模拟发言的回查入口。「查看技能与 MCP 调用记录」列出实际工具调用。选择「深度互动」可向报告提问，或对已参演的一个或多个角色发问。多人调查按角色保存各自的回答、依据与失败原因。
 
 ## 在线备份与隔离恢复

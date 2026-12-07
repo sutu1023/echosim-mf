@@ -27,7 +27,7 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; form?: FormData }
 
-export async function api<T>(path: string, options: Options = {}): Promise<T> {
+async function request(path: string, options: Options = {}): Promise<Response> {
   const headers: Record<string, string> = {}
   let body: BodyInit | undefined
   if (options.form) {
@@ -55,7 +55,24 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       (response.status === 422 ? '输入格式不正确。' : '请求暂时未能完成。')
     throw new ApiError(response.status, message)
   }
+  return response
+}
+
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const response = await request(path, options)
   return response.status === 204 ? (undefined as T) : response.json()
+}
+
+export async function download(path: string, filename: string) {
+  const response = await request(path)
+  const link = document.createElement('a')
+  const href = URL.createObjectURL(await response.blob())
+  link.href = href
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
 
 export function messageOf(cause: unknown) {

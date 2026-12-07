@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { api, messageOf, type Project } from './api'
+import { api, download, messageOf, type Project } from './api'
 import ResearchReferences from './ResearchReferences.vue'
 import { type AnalysisRun, type ReportStage, type Skill } from './research'
 const emit = defineEmits<{ openDialogue: [] }>()
@@ -11,6 +11,23 @@ const data = ref<ReportStage | null>(null)
 const busy = ref(false)
 const toggling = ref(false)
 const problem = ref('')
+const downloading = ref(false)
+async function exportPdf() {
+  const version = data.value?.version_id
+  if (!version || downloading.value) return
+  downloading.value = true
+  problem.value = ''
+  try {
+    await download(
+      uri + '/versions/' + encodeURIComponent(version) + '/pdf',
+      'EchoSim-舆情研判-' + version.slice(0, 12) + '.pdf',
+    )
+  } catch (cause) {
+    problem.value = messageOf(cause)
+  } finally {
+    downloading.value = false
+  }
+}
 let timer: number | undefined
 let revision = 0
 function stop() {
@@ -78,7 +95,8 @@ onUnmounted(() => {
           :disabled="toggling || busy || data.status === 'running'"
           @click="toggle"
         >
-          {{ data.skill.enabled ? '停用技能' : '启用技能' }}</button><button
+          {{ data.skill.enabled ? '停用技能' : '启用技能' }}</button
+        ><button
           class="primary"
           :disabled="
             busy ||
@@ -115,7 +133,13 @@ onUnmounted(() => {
     <article v-if="data.content" class="report-document">
       <div class="panel-title">
         <h3>{{ data.content.title }}</h3>
-        <span class="pill">分析结论</span>
+        <button
+          v-if="data.version_id"
+          :disabled="downloading"
+          @click="exportPdf"
+        >
+          {{ downloading ? '正在导出…' : '导出 PDF' }}
+        </button>
       </div>
       <p>{{ data.content.question }}</p>
       <small

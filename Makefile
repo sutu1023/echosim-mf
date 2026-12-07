@@ -1,4 +1,8 @@
 SHELL := /bin/sh
+ifeq ($(shell uname -s),Darwin)
+BREW_LIB := $(shell command -v brew >/dev/null && brew --prefix)/lib
+export DYLD_FALLBACK_LIBRARY_PATH := $(BREW_LIB)$(if $(DYLD_FALLBACK_LIBRARY_PATH),:$(DYLD_FALLBACK_LIBRARY_PATH))
+endif
 .DEFAULT_GOAL := check
 .PHONY: up down check check-security test web
 
