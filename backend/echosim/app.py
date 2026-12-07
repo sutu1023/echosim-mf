@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from .db import connect, database_path, health_failure_reason, initialize
 from .observability import log_event, request_log
 from .projects import router as project_router
+from .demo import router as demo_router
 from .evidence_api import router as evidence_router
 from .graph import router as graph_router
 from .environment import router as environment_router
@@ -74,6 +75,7 @@ def create_app(db_path: Path | None = None, *, model=None):
             return JSONResponse({"service": "echosim-mf", "status": "unavailable", "database": "unavailable"}, status_code=503)
 
     api.include_router(project_router)
+    api.include_router(demo_router)
     api.include_router(evidence_router)
     api.include_router(graph_router)
     api.include_router(environment_router)

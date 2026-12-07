@@ -5,7 +5,7 @@ import RoundPropagation from './RoundPropagation.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 
-const props = defineProps<{ project: Project }>()
+const props = defineProps<{ project: Project; initialRun?: string }>()
 const base = '/projects/' + props.project.id
 type Environment = {
   id: string
@@ -13,6 +13,7 @@ type Environment = {
   created_at: string
   total_steps?: number
   role_count: number
+  profile?: 'full' | 'quick'
 }
 type Run = {
   run_id: string
@@ -77,7 +78,7 @@ async function load() {
   envs.value = await api(base + '/environments')
   selectedEnv.value = envs.value[0]?.id || ''
   runs.value = await api(base + '/runs')
-  if (runs.value.length) await choose(runs.value[0].run_id)
+  if (runs.value.length) await choose(props.initialRun || runs.value[0].run_id)
 }
 async function start() {
   busy.value = true
@@ -125,6 +126,10 @@ onUnmounted(() => window.clearInterval(timer))
       }}</span>
     </header>
     <p class="panel-note">从已保存的环境启动推演，查看运行进度和历史记录。</p>
+    <p v-if="current && current.run_id === project.demo_run_id" class="notice">
+      预置案例回放 · 此次推演由 EchoSim
+      预先运行。可浏览逐轮传播或在研判报告中下载结果。
+    </p>
     <form
       v-if="project.role === 'analyst'"
       class="reader-controls"
@@ -134,14 +139,23 @@ onUnmounted(() => window.clearInterval(timer))
         >环境快照<select v-model="selectedEnv" required>
           <option value="" disabled>请先保存环境</option>
           <option v-for="e in envs" :value="e.id" :key="e.id">
-            {{ new Date(e.created_at).toLocaleString('zh-CN') }} · {{ e.role_count }} 名角色 · 各
-            {{ e.rounds }} 轮 · {{ e.total_steps || e.rounds * 4 }} 个决策 ·
+            {{
+              e.profile === 'quick'
+                ? '快速'
+                : e.profile === 'full'
+                  ? '完整'
+                  : '自定义'
+            }}
+            · {{ e.role_count }} 名角色 · 各 {{ e.rounds }} 轮 ·
+            {{ e.total_steps || e.rounds * 4 }} 个决策 ·
             {{ e.id.slice(0, 6) }}
           </option>
         </select></label
       >
       <button class="primary" :disabled="busy || !selectedEnv">
-        {{ busy ? '正在提交…' : '启动推演' }}
+        {{
+          busy ? '正在提交…' : project.demo_run_id ? '启动新的推演' : '启动推演'
+        }}
       </button>
     </form>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
@@ -152,6 +166,7 @@ onUnmounted(() => window.clearInterval(timer))
       >
         <option v-for="r in runs" :key="r.run_id" :value="r.run_id">
           {{ new Date(r.created_at).toLocaleString('zh-CN') }} ·
+          {{ r.run_id === project.demo_run_id ? '预置案例回放 · ' : '' }}
           {{ r.run_id.slice(0, 8) }}
         </option>
       </select></label

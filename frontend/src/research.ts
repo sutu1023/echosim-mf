@@ -34,6 +34,7 @@ export type Section = {
   references: Reference[]
 }
 export type Report = {
+  preloaded?: boolean
   title: string
   question: string
   sections: Section[]

@@ -125,3 +125,10 @@ CREATE TABLE IF NOT EXISTS dialogue_answers (
     status TEXT NOT NULL CHECK(status IN ('pending','answered','insufficient','failed')), text TEXT NOT NULL DEFAULT '',
     references_json TEXT NOT NULL DEFAULT '[]', error_code TEXT, trace_id TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS demo_visitors (
+    token_hash TEXT PRIMARY KEY,
+    project_id TEXT UNIQUE REFERENCES projects(id),
+    analyst_id TEXT UNIQUE REFERENCES users(id),
+    reviewer_id TEXT UNIQUE REFERENCES users(id),
+    run_id TEXT UNIQUE REFERENCES runs(id)
+);

@@ -172,7 +172,14 @@ onUnmounted(() => {
       查看报告追问与对话
     </button>
     <details v-if="data.attempt" class="research-audit">
-      <summary>查看技能与 MCP 调用记录</summary>
+      <summary>
+        {{
+          data.content?.preloaded &&
+          data.attempt.request_id === data.content.request_id
+            ? '查看预置案例的技能与 MCP 取证记录'
+            : '查看技能与 MCP 调用记录'
+        }}
+      </summary>
       <p>请求 {{ data.attempt.request_id }} · 运行 {{ run.run_id }}</p>
       <table v-if="data.trace.length">
         <thead>

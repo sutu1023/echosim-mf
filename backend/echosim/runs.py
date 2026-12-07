@@ -25,6 +25,15 @@ def get_run(path, project, run_id):
     return dict(row)
 
 
+def check_demo_capacity(conn, project, exclude=""):
+    active = conn.execute(
+        """SELECT r.id FROM runs r JOIN demo_visitors d ON d.project_id=r.project_id
+           WHERE r.project_id=? AND r.status IN ('queued','running') AND r.id!=? LIMIT 1""", (project, exclude)
+    ).fetchone()
+    if active:
+        raise error(409, "demo_run_active", "本体验项目已有推演在排队或执行中，请先查看其进度。")
+
+
 def enqueue(path, project, snapshot_id, key, hook):
     with connect(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -44,6 +53,7 @@ def enqueue(path, project, snapshot_id, key, hook):
             if previous["environment_id"] != snapshot_id:
                 raise error(409, "idempotency_conflict", "该幂等键已用于其他环境快照。")
             return previous["id"], "duplicate"
+        check_demo_capacity(conn, project)
         run_id = uuid4().hex
         rounds = environment["rounds"]
         conn.execute(

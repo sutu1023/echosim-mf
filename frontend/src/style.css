@@ -223,6 +223,10 @@ h1 {
   margin-top: 3px;
   padding: 14px 17px;
 }
+.demo-login { margin-top: .7rem; padding-top: 1.15rem; border-top: 1px solid #dce5dc; }
+.demo-login h3 { margin: 0; font-size: 1rem; }
+.demo-login p { color: #53695c; line-height: 1.55; font-size: .9rem; }
+.demo-login .actions button { flex: 1; }
 .work-layout {
   min-height: 100svh;
   display: grid;

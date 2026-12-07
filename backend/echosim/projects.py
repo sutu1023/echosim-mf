@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated
 
-from .access import COOKIE, SESSION_LIFETIME, audit, authenticate, error, project_for, secure_cookie, token_hash, user_for
+from .access import COOKIE, audit, authenticate, error, project_for, secure_cookie, set_session, token_hash, user_for
 from .db import connect
 
 router = APIRouter(prefix="/api/v1")
@@ -39,7 +39,7 @@ def login(body: Credentials, request: Request, response: Response):
             failure.delete_cookie(COOKIE, secure=secure_cookie(request), httponly=True, samesite="strict")
         return failure
     token, user = result
-    response.set_cookie(COOKIE, token, max_age=SESSION_LIFETIME, httponly=True, secure=secure_cookie(request), samesite="strict")
+    set_session(request, response, token)
     audit(request, "session.login", "success", user_id=user["id"])
     return user
 
@@ -66,7 +66,8 @@ def projects(request: Request):
     with connect(request.app.state.db_path) as conn:
         rows = conn.execute(
             """SELECT p.id,p.name,p.created_at,m.role FROM projects p JOIN members m ON p.id=m.project_id
-               WHERE m.user_id=? ORDER BY p.created_at DESC, p.id""", (user["id"],),
+               LEFT JOIN demo_visitors d ON d.project_id=p.id WHERE m.user_id=? AND COALESCE(d.project_id,'')=?
+               ORDER BY p.created_at DESC, p.id""", (user["id"],user.get("demo_project_id","")),
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -77,6 +78,9 @@ def create(body: ProjectName, request: Request):
     if user["role"] != "analyst":
         audit(request, "project.create", "forbidden", user_id=user["id"])
         raise error(403, "read_only", "仅分析员可创建项目。")
+    if user.get("demo_project_id"):
+        audit(request, "project.create", "forbidden", user_id=user["id"])
+        raise error(403, "demo_project_only", "体验分析员可在自己的案例项目中启动推演。")
     project_id = uuid4().hex
     with connect(request.app.state.db_path) as conn:
         conn.execute("INSERT INTO projects(id,name) VALUES (?,?)", (project_id, body.name))
@@ -106,7 +110,10 @@ def rename(request: Request, project_id: str, body: ProjectName):
 def share(request: Request, project_id: str, body: Reviewer):
     user, _ = project_for(request, project_id, "project.share", write=True)
     with connect(request.app.state.db_path) as conn:
-        reviewer = conn.execute("SELECT id,display_name FROM users WHERE username=? AND role='reviewer'", (body.username,)).fetchone()
+        reviewer = conn.execute(
+            """SELECT u.id,u.display_name FROM users u LEFT JOIN demo_visitors d ON d.reviewer_id=u.id
+               WHERE u.username=? AND u.role='reviewer' AND COALESCE(d.project_id,'')=?""",
+            (body.username,user.get("demo_project_id",""))).fetchone()
         if reviewer:
             conn.execute("INSERT OR IGNORE INTO members VALUES (?,?,?)", (project_id, reviewer["id"], "reviewer"))
     if not reviewer:

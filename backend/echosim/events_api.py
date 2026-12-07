@@ -3,7 +3,7 @@ from fastapi import APIRouter, Query, Request
 from .access import audit, error, project_for
 from .db import connect
 from .environment import snapshot
-from .runs import get_run
+from .runs import check_demo_capacity, get_run
 from .simulation import read_events
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/runs/{run_id}")
@@ -67,6 +67,8 @@ def resume(request: Request, project_id: str, run_id: str):
     get_run(path, project_id, run_id)
     with connect(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT 1 FROM jobs WHERE run_id=? AND status='failed'", (run_id,)).fetchone():
+            check_demo_capacity(conn, project_id, run_id)
         changed = conn.execute(
             "UPDATE jobs SET status='queued',lease_owner=NULL,lease_until=0 WHERE run_id=? AND status='failed'",
             (run_id,),

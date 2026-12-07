@@ -4,12 +4,15 @@ export type User = {
   username: string
   display_name: string
   role: Role
+  demo_project_id?: string
+  demo_run_id?: string
 }
 export type Project = {
   id: string
   name: string
   created_at: string
   role: Role
+  demo_run_id?: string
 }
 
 export function roleName(role: Role) {
