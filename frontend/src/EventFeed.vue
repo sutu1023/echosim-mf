@@ -6,7 +6,9 @@ const props = defineProps<{
   projectId: string
   runId: string
   progress: number
+  rounds: number
 }>()
+const round = defineModel<number>('round', { required: true })
 type EventItem = {
   id: string
   run_id: string
@@ -39,6 +41,10 @@ const platforms = [
   { id: 'shortpost', name: '短帖平台' },
   { id: 'forum', name: '论坛平台' },
 ]
+const streams = computed(() => platforms.map(platform => ({
+  ...platform,
+  events: rows.value.filter(e => e.round === round.value && e.platform === platform.id),
+})))
 let version = 0
 watch(
   [eventUrl, () => props.progress],
@@ -102,14 +108,21 @@ onBeforeUnmount(() => dismiss(false))
       <span class="pill">模拟发言</span>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
+    <div class="event-round">
+      <label>事件轮次<select v-model.number="round">
+        <option v-for="n in rounds" :key="n" :value="n">第 {{ n }} 轮</option>
+      </select></label>
+      <button type="button" :disabled="round <= 1" @click="round--">上一轮</button>
+      <button type="button" :disabled="round >= rounds" @click="round++">下一轮</button>
+    </div>
     <div class="event-columns">
-      <section v-for="platform in platforms" :key="platform.id">
-        <h4>{{ platform.name }}</h4>
-        <p v-if="!rows.some((e) => e.platform === platform.id)" class="muted">
-          等待首条发言。
+      <section v-for="platform in streams" :key="platform.id">
+        <h4>{{ platform.name }} <small>{{ platform.events.length }} 条</small></h4>
+        <p v-if="!platform.events.length" class="muted">
+          本轮暂无已提交的发言。
         </p>
         <article
-          v-for="event in rows.filter((e) => e.platform === platform.id)"
+          v-for="event in platform.events"
           :key="event.id"
           class="event-card"
         >

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api, messageOf, type Project } from './api'
 import type { Citation } from './workflow'
 import SourceDetail from './SourceDetail.vue'
+import PageNav from './PageNav.vue'
+import { usePagination } from './pagination'
 
 const props = defineProps<{ project: Project }>()
 interface Profile {
@@ -42,6 +44,9 @@ const displayed = computed(
       (role) => !category.value || role.category === category.value,
     ) || [],
 )
+const { page, pages, visible: visibleRoles } = usePagination(displayed, 6)
+watch(category, () => { page.value = 1; selected.value = null })
+watch(page, () => { selected.value = null })
 let selectionRequest = 0
 
 async function open(id: string) {
@@ -53,6 +58,7 @@ async function open(id: string) {
     current.value = snapshot
     selected.value = null
     category.value = ''
+    page.value = 1
   } catch (cause) {
     if (request === selectionRequest) problem.value = messageOf(cause)
   }
@@ -139,8 +145,9 @@ onMounted(() => load().catch((cause) => (problem.value = messageOf(cause))))
           </select></label
         >
       </div>
+      <PageNav v-model="page" :pages="pages" label="角色" />
       <div class="cast-grid">
-        <article v-for="role in displayed" :key="role.id" class="cast-card">
+        <article v-for="role in visibleRoles" :key="role.id" class="cast-card">
           <span class="pill">{{ role.category }}</span>
           <h4>{{ role.identity }}</h4>
           <p><b>关注点</b> {{ role.focus }}</p>
@@ -149,14 +156,10 @@ onMounted(() => load().catch((cause) => (problem.value = messageOf(cause))))
           <button @click="selected = role">
             查看依据 · 第 {{ role.source.page }} 页
           </button>
+          <SourceDetail v-if="selected?.id === role.id" :project-id="project.id"
+            :source="role.source" :label="role.category + '画像依据'" />
         </article>
       </div>
-      <SourceDetail
-        v-if="selected"
-        :project-id="project.id"
-        :source="selected.source"
-        :label="selected.category + '画像依据'"
-      />
     </template>
   </section>
 </template>

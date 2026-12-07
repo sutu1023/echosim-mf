@@ -3,10 +3,15 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, roleName, type Project, type User } from './api'
 import Brand from './Brand.vue'
 import ProjectPage from './ProjectPage.vue'
+import PageNav from './PageNav.vue'
+import { usePagination } from './pagination'
 
 const props = defineProps<{ user: User }>()
 const emit = defineEmits<{ signedOut: [] }>()
 const projects = ref<Project[]>([])
+const { page, pages, visible: visibleProjects } = usePagination(projects, 10)
+const menuOpen = ref(false)
+const main = ref<HTMLElement | null>(null)
 const selected = ref<Project | null>(null)
 const name = ref('')
 const creating = ref(false)
@@ -18,6 +23,7 @@ let navigation = 0
 
 async function load() {
   const current = ++navigation
+  menuOpen.value = false
   problem.value = ''
   loading.value = true
   try {
@@ -40,7 +46,10 @@ async function load() {
       problem.value = messageOf(cause)
     }
   } finally {
-    if (current === navigation) loading.value = false
+    if (current === navigation) {
+      loading.value = false
+      main.value?.scrollTo({ top: 0 })
+    }
   }
 }
 
@@ -86,10 +95,11 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
 
 <template>
   <div class="work-layout">
-    <aside class="sidebar">
-      <Brand />
-      <nav aria-label="工作区导航">
-        <a href="#/" class="nav-current"
+    <aside class="sidebar" @keydown.esc="menuOpen = false">
+      <a href="#/" class="workspace-brand" aria-label="返回项目工作区"><Brand /></a>
+      <button class="mobile-menu" aria-controls="workspace-menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">菜单</button>
+      <nav id="workspace-menu" :class="{ 'nav-open': menuOpen }" aria-label="工作区导航">
+        <a href="#/" class="nav-current" @click="menuOpen = false"
           ><span aria-hidden="true">▤</span> 项目工作区</a
         >
       </nav>
@@ -102,7 +112,7 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
       </div>
       <button class="logout" @click="logout">退出登录</button>
     </aside>
-    <main class="work-main">
+    <main ref="main" class="work-main" @click="menuOpen = false">
       <header class="topbar">
         工作区 <span>/</span> {{ selected ? '项目详情' : '所有项目' }}
       </header>
@@ -153,8 +163,9 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
                   : '暂无获授权的项目，请联系项目分析员。'
               }}
             </p>
+            <PageNav v-model="page" :pages="pages" label="项目" />
             <a
-              v-for="project in projects"
+              v-for="project in visibleProjects"
               :key="project.id"
               class="project-row"
               :href="'#/projects/' + project.id"

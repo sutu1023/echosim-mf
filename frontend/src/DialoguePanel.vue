@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 import ResearchReferences from './ResearchReferences.vue'
+import PageNav from './PageNav.vue'
+import { usePagination } from './pagination'
 import type { AnalysisRun, Reference, Skill } from './research'
 
 type Kind = 'report' | 'interview' | 'survey'
@@ -35,6 +37,7 @@ const props = defineProps<{ project: Project; run: AnalysisRun }>()
 const uri =
   '/projects/' + props.project.id + '/runs/' + props.run.run_id + '/dialogue'
 const history = ref<History | null>(null)
+const { page, pages, visible: visibleHistory } = usePagination(computed(() => history.value?.items || []), 5)
 const mode = ref<Kind>('report')
 const question = ref('')
 const one = ref('')
@@ -112,6 +115,7 @@ async function submit() {
       },
     })
     question.value = ''
+    page.value = 1
   } catch (cause) {
     problem.value = messageOf(cause)
   } finally {
@@ -191,9 +195,10 @@ onUnmounted(() => {
       完成推演后可开始对话。
     </p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
-    <h3>对话记录</h3>
+    <h3>对话记录（{{ history.items.length }}）</h3>
     <p v-if="!history.items.length" class="muted">本次运行还没有对话。</p>
-    <article v-for="item in history.items" :key="item.id" class="dialogue-item">
+    <PageNav v-model="page" :pages="pages" label="对话" />
+    <article v-for="item in visibleHistory" :key="item.id" class="dialogue-item">
       <header>
         <span class="pill">{{ labels[item.kind] }}</span
         ><time>{{ new Date(item.created_at).toLocaleString('zh-CN') }}</time>

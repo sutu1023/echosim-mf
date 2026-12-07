@@ -20,6 +20,7 @@ def check_parent_posts(page, base):
     dialog = page.get_by_role("dialog", name="关联原帖")
 
     def button(ordinal):
+        panel.get_by_label("事件轮次").select_option(str(events[ordinal]["round"]))
         card = panel.locator(".event-card").filter(has_text=re.compile(fr"#{ordinal}\b"))
         return card.get_by_role("button", name="查看关联原帖")
 

@@ -40,6 +40,8 @@ const busy = ref(false),
 const keyStorage = 'echosim-mf:launch:' + props.project.id
 let timer: number | undefined
 const selectedRun = ref('')
+const view = ref<'events' | 'propagation' | 'replay'>('events')
+const eventRound = ref(1)
 let selectionRevision = 0
 let polling = false
 
@@ -56,6 +58,8 @@ async function reveal(id: string, revision: number) {
 
 async function choose(id: string) {
   const revision = ++selectionRevision
+  view.value = 'events'
+  eventRound.value = 1
   selectedRun.value = id
   current.value = null
   problem.value = ''
@@ -190,8 +194,15 @@ onUnmounted(() => window.clearInterval(timer))
       </button>
     </div>
     <p v-else class="empty">此项目尚无运行。</p>
+    <nav v-if="current" class="run-views" aria-label="模拟视图">
+      <button type="button" :aria-pressed="view === 'events'" @click="view = 'events'">双平台事件流</button>
+      <button type="button" :aria-pressed="view === 'propagation'" :disabled="current.completed_steps === 0"
+        @click="view = 'propagation'">逐轮传播图</button>
+      <button type="button" :aria-pressed="view === 'replay'" :disabled="current.status !== 'completed'"
+        @click="view = 'replay'">历史回放</button>
+    </nav>
     <RoundPropagation
-      v-if="current && current.completed_steps > 0"
+      v-if="current && view === 'propagation' && current.completed_steps > 0"
       :key="'graph' + current.run_id"
       :project-id="project.id"
       :run-id="current.run_id"
@@ -199,16 +210,18 @@ onUnmounted(() => window.clearInterval(timer))
       :progress="current.completed_steps"
     />
     <ReplayPanel
-      v-if="current?.status === 'completed'"
+      v-if="view === 'replay' && current?.status === 'completed'"
       :key="current.run_id"
       :run-id="current.run_id"
       :project-id="project.id"
     />
     <EventFeed
-      v-if="current"
+      v-if="current && view === 'events'"
+      v-model:round="eventRound"
       :project-id="project.id"
       :run-id="current.run_id"
       :progress="current.completed_steps"
+      :rounds="current.rounds"
     />
   </section>
 </template>

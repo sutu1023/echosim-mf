@@ -127,6 +127,7 @@ async function share() {
         v-for="step in steps"
         :key="step.id"
         :class="{ current: active === step.id }"
+        :aria-current="active === step.id ? 'step' : undefined"
         @click="active = step.id"
       >
         {{ step.label }}
