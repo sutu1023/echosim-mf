@@ -10,6 +10,7 @@ from pathlib import Path
 
 MODES = {"full": (40, 4), "quick": (2, 2), "legacy": (4, 2)}
 PLATFORMS = ("shortpost", "forum")
+ALLOWED_ACTIONS = {"shortpost": {"post", "repost", "comment"}, "forum": {"thread", "reply"}}
 
 
 def require(condition, explanation):
@@ -36,6 +37,10 @@ def check_replay(replay, mode, minimum_depth=0):
         require(event["ordinal"] == position and key not in seen, f"序号或事件标识异常 #{position}")
         require(event["run_id"] == run["run_id"] and role in roles, f"事件作用域异常 #{position}")
         require(bool(event["text"].strip()), f"没有发言文本 #{position}")
+        require(event["kind"] in ALLOWED_ACTIONS.get(event["platform"], set()),
+                f"平台与动作不符 #{position}")
+        require(event["source_id"] == roles[role]["source"]["id"] and
+                event["category"] == roles[role]["category"], f"角色来源或类别异常 #{position}")
         counted[(event["platform"], event["round"])] += 1
         participating.add(role)
         visible = set(event["visible_ids"])
@@ -46,6 +51,8 @@ def check_replay(replay, mode, minimum_depth=0):
             require(other in seen and seen[other]["role_id"] == role, f"个人记忆越界 #{position}")
             memory_links += 1
         parent = event["parent_id"]
+        require((parent is None) == (event["kind"] in {"post", "thread"}),
+                f"动作类型与父事件不符 #{position}")
         if parent is not None:
             require(parent in visible and parent in seen, f"父事件不在当时可见集合 #{position}")
         depths[key] = 0 if parent is None else 1 + depths[parent]
