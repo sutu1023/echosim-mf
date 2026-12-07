@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api, messageOf } from './api'
+import { platformName } from './research'
 const props = defineProps<{
   projectId: string
   runId: string
@@ -8,6 +9,7 @@ const props = defineProps<{
 }>()
 type EventItem = {
   id: string
+  run_id: string
   ordinal: number
   platform: string
   round: number
@@ -17,9 +19,15 @@ type EventItem = {
   parent_id: string | null
   memory_ids: string[]
 }
-const rows = ref<EventItem[]>([]),
-  selected = ref<EventItem | null>(null),
-  error = ref('')
+const rows = ref<EventItem[]>([])
+const error = ref('')
+const eventUrl = computed(() => '/projects/' + props.projectId + '/runs/' + props.runId + '/events')
+const dialog = ref<HTMLDialogElement | null>(null)
+const selected = ref<EventItem | null>(null)
+const requestedFrom = ref<EventItem | null>(null)
+const parentError = ref('')
+let trigger: HTMLElement | null = null
+let parentRequest = 0
 const names: Record<string, string> = {
   post: '原创短帖',
   repost: '转发',
@@ -32,18 +40,15 @@ const platforms = [
   { id: 'forum', name: '论坛平台' },
 ]
 let version = 0
-let loadedRun = ''
 watch(
-  () => [props.runId, props.progress],
-  async () => {
+  [eventUrl, () => props.progress],
+  async ([url], [previousUrl]) => {
     const current = ++version
-    if (loadedRun !== props.runId) {
-      loadedRun = props.runId
+    if (url !== previousUrl) {
+      dismiss(false)
       rows.value = []
-      selected.value = null
+      error.value = ''
     }
-    const url =
-      '/projects/' + props.projectId + '/runs/' + props.runId + '/events'
     try {
       const last = rows.value.at(-1)?.ordinal || 0
       const events = await api<EventItem[]>(url + '?after=' + last)
@@ -57,9 +62,38 @@ watch(
   },
   { immediate: true },
 )
-function inspect(id: string) {
-  selected.value = rows.value.find((e) => e.id === id) || null
+async function openParent(child: EventItem, opener?: HTMLElement) {
+  const id = child.parent_id
+  if (!id || !dialog.value) return
+  const revision = ++parentRequest
+  requestedFrom.value = child
+  selected.value = null
+  parentError.value = ''
+  if (opener) trigger = opener
+  if (!dialog.value.open) dialog.value.showModal()
+  try {
+    const parent = rows.value.find((e) => e.id === id)
+      ?? await api<EventItem>(eventUrl.value + '/' + encodeURIComponent(id))
+    if (revision !== parentRequest) return
+    if (parent.id !== id || parent.run_id !== props.runId ||
+        parent.platform !== child.platform || !(parent.ordinal < child.ordinal)) {
+      throw new Error('无法核对本次运行中该发言的关联原帖。')
+    }
+    selected.value = parent
+  } catch (cause) {
+    if (revision === parentRequest) parentError.value = messageOf(cause)
+  }
 }
+function dismiss(restoreFocus = true) {
+  parentRequest++
+  if (dialog.value?.open) dialog.value.close()
+  if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true })
+  trigger = null
+  selected.value = null
+  requestedFrom.value = null
+  parentError.value = ''
+}
+onBeforeUnmount(() => dismiss(false))
 </script>
 <template>
   <section class="event-panel">
@@ -85,20 +119,28 @@ function inspect(id: string) {
             }}</small
           ><strong>{{ event.category }}</strong>
           <p>{{ event.text }}</p>
-          <button v-if="event.parent_id" @click="inspect(event.parent_id)">
+          <button v-if="event.parent_id" @click="openParent(event, $event.currentTarget as HTMLElement)">
             查看关联原帖
           </button>
         </article>
       </section>
     </div>
-    <aside v-if="selected" class="source-text">
+    <dialog ref="dialog" class="parent-dialog" aria-labelledby="parent-title" @cancel.prevent="dismiss()">
       <header>
-        <strong
-          >关联原帖 · {{ selected.category }} · 第
-          {{ selected.round }} 轮</strong
-        ><button @click="selected = null">关闭</button>
+        <h3 id="parent-title">关联原帖</h3>
+        <button type="button" autofocus @click="dismiss()">关闭</button>
       </header>
-      <p>{{ selected.text }}</p>
-    </aside>
+      <template v-if="selected">
+        <p class="parent-meta">模拟发言 · {{ platformName(selected.platform) }} · 第 {{ selected.round }} 轮 · #{{ selected.ordinal }}</p>
+        <strong>{{ selected.category }} · {{ names[selected.kind] }}</strong>
+        <p class="parent-body">{{ selected.text }}</p>
+        <button v-if="selected.parent_id" @click="openParent(selected)">查看关联原帖</button>
+      </template>
+      <template v-else-if="parentError && requestedFrom">
+        <p class="error" role="alert">{{ parentError }}</p>
+        <button @click="openParent(requestedFrom)">重试</button>
+      </template>
+      <p v-else role="status">正在读取关联原帖…</p>
+    </dialog>
   </section>
 </template>

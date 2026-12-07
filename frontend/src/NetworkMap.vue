@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { connectionCounts, placeNodes, rankNodes, type Point } from './graphLayout'
 import SourceDetail from './SourceDetail.vue'
 import type {
   Citation,
@@ -16,7 +17,13 @@ const props = defineProps<{
   round?: number
 }>()
 const emit = defineEmits<{ event: [event: SimulatedEvent] }>()
-type Point = { x: number; y: number }
+const mobile = window.matchMedia('(max-width: 760px)')
+const compact = ref(mobile.matches)
+function resize() { compact.value = mobile.matches }
+onMounted(() => mobile.addEventListener('change', resize))
+onUnmounted(() => mobile.removeEventListener('change', resize))
+const batch = ref(0)
+const offset = ref<Point>({ x: 0, y: 0 })
 const query = ref(''),
   kind = ref(''),
   center = ref(''),
@@ -36,86 +43,96 @@ const kinds = computed(() =>
   [...new Set(props.graph.nodes.map((n) => n.kind))].sort(),
 )
 const nodeMap = computed(() => new Map(props.graph.nodes.map((n) => [n.id, n])))
-const degree = computed(() => {
-  const values = new Map<string, number>()
-  for (const edge of props.graph.edges)
-    for (const id of [edge.from, edge.to])
-      values.set(id, (values.get(id) || 0) + 1)
-  return values
-})
-const layout = computed(() => {
-  const nodes = [...props.graph.nodes].sort(
-    (a, b) => (degree.value.get(b.id) || 0) - (degree.value.get(a.id) || 0),
+const degree = computed(() => connectionCounts(props.graph.edges))
+const ranked = computed(() => rankNodes(props.graph.nodes, degree.value))
+const matches = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return ranked.value.filter((n) =>
+    (!kind.value || n.kind === kind.value) &&
+    (!term || [n.label, ...(n.aliases || [])].some(name => name.toLowerCase().includes(term))),
   )
-  const points = new Map<string, Point>()
-  // Fixed positions keep material landmarks in place when filters or simulation rounds change.
-  nodes.forEach((node, index) => {
-    const radius = Math.sqrt(index / Math.max(1, nodes.length - 1))
-    const angle = index * Math.PI * (3 - Math.sqrt(5))
-    points.set(node.id, {
-      x: 460 + 419 * radius * Math.cos(angle),
-      y: 255 + 224 * radius * Math.sin(angle),
-    })
-  })
-  return points
 })
+const neighborEdges = computed(() => props.graph.edges.filter(
+  e => e.from === center.value || e.to === center.value,
+))
+const neighbors = computed(() => {
+  const ids = new Set(neighborEdges.value.map(e => e.from === center.value ? e.to : e.from))
+  return ranked.value.filter(n => n.id !== center.value && ids.has(n.id))
+})
+const pages = computed(() => Math.max(1, Math.ceil(neighbors.value.length / 8)))
 const visible = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return props.graph.nodes.filter(
-    (n) =>
-      (!kind.value || n.kind === kind.value) &&
-      (!q ||
-        [n.label, ...(n.aliases || [])].some((label) =>
-          label.toLowerCase().includes(q),
-        )),
-  )
+  const main = nodeMap.value.get(center.value)
+  if (!main) return matches.value.slice(0, compact.value ? 8 : 16)
+  return [main, ...neighbors.value.slice(batch.value * 8, (batch.value + 1) * 8)]
 })
-const visibleIds = computed(() => new Set(visible.value.map((n) => n.id)))
-const edges = computed(() =>
-  props.graph.edges.filter(
-    (e) => visibleIds.value.has(e.from) && visibleIds.value.has(e.to),
-  ),
-)
-const neighborEdges = computed(() =>
-  props.graph.edges.filter(
-    (e) => e.from === center.value || e.to === center.value,
-  ),
-)
+const scene = computed(() => placeNodes(visible.value, compact.value))
+const layout = computed(() => scene.value.points)
+function within(nodes: GraphNode[]) {
+  const ids = new Set(nodes.map(n => n.id))
+  return props.graph.edges.filter(e => ids.has(e.from) && ids.has(e.to))
+}
+const edges = computed(() => within(visible.value))
+const listedEdges = computed(() => within(matches.value))
 const viewbox = computed(() => {
-  const point = layout.value.get(center.value) || { x: 460, y: 255 }
-  const w = 920 / zoom.value,
-    h = 510 / zoom.value
-  return [
-    Math.max(0, Math.min(920 - w, point.x - w / 2)),
-    Math.max(0, Math.min(510 - h, point.y - h / 2)),
-    w,
-    h,
-  ].join(' ')
+  const { width, height } = scene.value
+  const w = width / zoom.value, h = height / zoom.value
+  return [(width - w) / 2 + offset.value.x, (height - h) / 2 + offset.value.y, w, h].join(' ')
 })
+function homeCamera() {
+  zoom.value = 1
+  offset.value = { x: 0, y: 0 }
+}
 function inspect(item: GraphNode | GraphEdge) {
   selected.value = item
   citation.value = item.source
-  if ('kind' in item) center.value = item.id
+  if ('kind' in item && center.value !== item.id) {
+    center.value = item.id
+    batch.value = 0
+    homeCamera()
+  }
 }
-function label(id: string) {
-  return nodeMap.value.get(id)?.label || id
-}
+function label(id: string) { return nodeMap.value.get(id)?.label || id }
 function locate(id: string) {
   const node = nodeMap.value.get(id)
-  if (node) {
-    inspect(node)
-    zoom.value = 2
-  }
+  if (node) inspect(node)
+  else overview()
+}
+function overview() {
+  center.value = ''
+  batch.value = 0
+  selected.value = null
+  citation.value = null
+  homeCamera()
 }
 function reset() {
   query.value = ''
   kind.value = ''
-  center.value = ''
-  zoom.value = 1
-  selected.value = null
-  citation.value = null
+  overview()
 }
+watch([query, kind], overview)
 watch(() => props.graph, reset)
+function pan(dx: number, dy: number) {
+  const { width, height } = scene.value
+  offset.value = {
+    x: Math.max(-width / 2, Math.min(width / 2, offset.value.x + dx)),
+    y: Math.max(-height / 2, Math.min(height / 2, offset.value.y + dy)),
+  }
+}
+let dragging: { pointer: number; x: number; y: number } | null = null
+function startPan(event: PointerEvent) {
+  if (event.button !== 0 || (event.target as Element).closest('[role="button"], .graph-edge')) return
+  const svg = event.currentTarget as SVGSVGElement
+  dragging = { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+  svg.setPointerCapture(event.pointerId)
+}
+function movePan(event: PointerEvent) {
+  if (dragging?.pointer !== event.pointerId) return
+  const matrix = (event.currentTarget as SVGSVGElement).getScreenCTM()
+  if (!matrix) return
+  pan((dragging.x - event.clientX) / matrix.a, (dragging.y - event.clientY) / matrix.d)
+  dragging.x = event.clientX
+  dragging.y = event.clientY
+}
 const actors = computed(() => {
   const active = new Map<string, SimulatedEvent>()
   for (const e of props.events || []) active.set(e.role_id, e)
@@ -126,8 +143,8 @@ const actors = computed(() => {
     const angle = index++ * 2.39996
     out.set(id, {
       event: e,
-      x: (anchor?.x ?? 460) + (anchor ? 8 : 363) * Math.cos(angle),
-      y: (anchor?.y ?? 255) + (anchor ? 8 : 197) * Math.sin(angle),
+      x: (anchor?.x ?? scene.value.width / 2) + (anchor ? 16 : scene.value.width * .45) * Math.cos(angle),
+      y: (anchor?.y ?? scene.value.height / 2) + (anchor ? 16 : scene.value.height * .44) * Math.sin(angle),
     })
   }
   return out
@@ -177,7 +194,7 @@ const interactions = computed(() => {
           @change="locate(($event.target as HTMLSelectElement).value)"
         >
           <option value="">选择实体</option>
-          <option v-for="n in visible" :key="n.id" :value="n.id">
+          <option v-for="n in matches" :key="n.id" :value="n.id">
             {{ n.label }}
           </option>
         </select></label
@@ -200,8 +217,22 @@ const interactions = computed(() => {
         −
       </button>
     </div>
+    <div v-if="center" class="neighbor-nav">
+      <strong>{{ label(center) }}</strong>
+      <span>{{ neighbors.length }} 个邻居 · {{ neighborEdges.length }} 条相邻关系</span>
+      <template v-if="pages > 1">
+        <button :disabled="batch === 0" @click="batch--">上一批邻居</button>
+        <span>第 {{ batch + 1 }} / {{ pages }} 批</span>
+        <button :disabled="batch + 1 >= pages" @click="batch++">下一批邻居</button>
+      </template>
+    </div>
     <div class="graph-surface">
-      <svg :viewBox="viewbox" role="group" aria-label="材料实体及有向关系图">
+      <svg :viewBox="viewbox" :style="{ aspectRatio: scene.width + '/' + scene.height }"
+        role="group" aria-label="材料实体及有向关系图" tabindex="0"
+        @pointerdown="startPan" @pointermove="movePan" @lostpointercapture="dragging = null"
+        @keydown.left.self.prevent="pan(-35, 0)" @keydown.right.self.prevent="pan(35, 0)"
+        @keydown.up.self.prevent="pan(0, -35)" @keydown.down.self.prevent="pan(0, 35)">
+        <desc>拖动画布或按方向键平移。</desc>
         <defs>
           <marker
             id="sim-arrow"
@@ -245,6 +276,28 @@ const interactions = computed(() => {
             :stroke-width="e.from === center || e.to === center ? 2 : 0.8"
           />
         </g>
+        <path
+          v-for="a in interactions"
+          :key="a.event.id"
+          :d="a.d"
+          class="flow-link"
+          fill="none"
+          :stroke="a.event.round === round ? '#ad402b' : '#c89776'"
+          :stroke-width="a.event.round === round ? 3 : 1.2"
+          :opacity="a.event.round === round ? 1 : 0.26"
+          marker-end="url(#sim-arrow)"
+          role="button"
+          tabindex="0"
+          :aria-label="'查看模拟传播 #' + a.event.ordinal"
+          @click="emit('event', a.event)"
+          @keydown.enter="emit('event', a.event)"
+        >
+          <title>
+            {{ a.parent.identity }} → {{ a.event.identity }} · #{{
+              a.event.ordinal
+            }}
+          </title>
+        </path>
         <g
           v-for="n in visible"
           :key="n.id"
@@ -268,40 +321,10 @@ const interactions = computed(() => {
             :fill="palette[kinds.indexOf(n.kind) % palette.length]"
             :stroke="n.id === center ? '#183b2c' : 'white'"
           />
-          <text
-            v-if="
-              n.id === center ||
-              visible.length < 18 ||
-              (!events && (degree.get(n.id) || 0) >= 13)
-            "
-            y="-9"
-            text-anchor="middle"
-          >
-            {{ n.label }}
+          <text v-if="scene.labels.has(n.id)" :x="scene.labels.get(n.id)!.x" :y="scene.labels.get(n.id)!.y" text-anchor="middle">
+            {{ scene.labels.get(n.id)!.text }}
           </text>
         </g>
-        <path
-          v-for="a in interactions"
-          :key="a.event.id"
-          :d="a.d"
-          class="flow-link"
-          fill="none"
-          :stroke="a.event.round === round ? '#ad402b' : '#c89776'"
-          :stroke-width="a.event.round === round ? 3 : 1.2"
-          :opacity="a.event.round === round ? 1 : 0.65"
-          marker-end="url(#sim-arrow)"
-          role="button"
-          tabindex="0"
-          :aria-label="'查看模拟传播 #' + a.event.ordinal"
-          @click="emit('event', a.event)"
-          @keydown.enter="emit('event', a.event)"
-        >
-          <title>
-            {{ a.parent.identity }} → {{ a.event.identity }} · #{{
-              a.event.ordinal
-            }}
-          </title>
-        </path>
         <g
           v-for="[id, actor] in actors"
           :key="id"
@@ -325,7 +348,7 @@ const interactions = computed(() => {
       </svg>
     </div>
     <p class="muted">
-      {{ visible.length }} 个实体 · {{ edges.length }} 条材料关系<span
+      显示 {{ visible.length }} 个实体、{{ edges.length }} 条材料关系 · 全图 {{ graph.nodes.length }} 个实体、{{ graph.edges.length }} 条材料关系<span
         v-if="events"
       >
         · {{ actors.size }} 个已发言角色 ·
@@ -335,12 +358,12 @@ const interactions = computed(() => {
     <details class="graph-list">
       <summary>实体与关系清单</summary>
       <div class="network-scroll">
-        <button v-for="n in visible" :key="n.id" @click="locate(n.id)">
+        <button v-for="n in matches" :key="n.id" @click="locate(n.id)">
           {{ n.kind }} · {{ n.label }}
         </button>
       </div>
       <ol class="network-scroll">
-        <li v-for="e in edges" :key="e.id">
+        <li v-for="e in listedEdges" :key="e.id">
           <button @click="inspect(e)">
             {{ label(e.from) }} → {{ label(e.to) }} · {{ e.label }}
           </button>
