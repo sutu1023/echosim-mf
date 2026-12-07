@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS artifacts (
     content TEXT, error TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS artifacts_scope ON artifacts(project_id,kind,scope,status);
+CREATE TABLE IF NOT EXISTS graph_progress (
+    request_id TEXT PRIMARY KEY, completed INTEGER NOT NULL, total INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS model_calls (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), run_id TEXT,
     purpose TEXT NOT NULL, model TEXT NOT NULL, request_id TEXT NOT NULL, result TEXT NOT NULL,
