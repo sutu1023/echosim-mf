@@ -21,6 +21,7 @@ test:
 	uv run --frozen --python 3.12 pytest -q
 
 check: web test
+	node --experimental-strip-types --test frontend/tests/*.test.mjs
 	openspec validate --all --strict --no-interactive
 
 check-security:

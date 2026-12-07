@@ -20,6 +20,22 @@ jobs:
       - run: npm install --global @fission-ai/openspec@1.14.3
       - run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk
       - run: make check
+      - name: Check the workspace in desktop and mobile Chrome
+        shell: bash
+        run: |
+          export PYTHONPATH=backend
+          export ECHOSIM_DB_PATH="$RUNNER_TEMP/echosim-browser.sqlite3"
+          .venv/bin/uvicorn echosim.app:app --host 127.0.0.1 --port 8097 --no-access-log > "$RUNNER_TEMP/echosim-browser.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          base_url=http://127.0.0.1:8097
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS "$base_url/health" -o /dev/null
+          for width in 1440 390; do
+            for scenario in feed graph workspace; do
+              uv run --python 3.12 --script reports/browser_review/run.py "$scenario" --base "$base_url" --channel chrome --width "$width"
+            done
+          done
+          uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base "$base_url" --channel chrome
   security:
     name: EchoSim security
     runs-on: ubuntu-latest
