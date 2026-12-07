@@ -10,6 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from common import login_demo, stage
+import active_run
 import feed
 import graph
 import workspace
@@ -18,13 +19,13 @@ import workspace
 def main():
     cases = {"feed": feed.check, "feed-failure": feed.race_and_failure, "graph": graph.check,
              "workspace": workspace.check, "opening": workspace.opening,
-             "history": workspace.history, "projects": workspace.project_list}
+             "history": workspace.history, "projects": workspace.project_list, "states": active_run.check}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=cases)
     parser.add_argument("--base", required=True)
     parser.add_argument("--width", type=int, choices=(390, 1440), default=1440)
     parser.add_argument("--channel", help="Chrome 安装版使用 chrome，省略使用 Playwright Chromium")
-    parser.add_argument("--local-db", help="仅 projects 场景使用的独立临时库")
+    parser.add_argument("--local-db", help="projects、states 场景使用的独立临时库")
     parser.add_argument("--screenshot-dir", type=Path, help="保存验收所用视口的界面截图")
     args = parser.parse_args()
     with sync_playwright() as pw:
@@ -36,9 +37,9 @@ def main():
         if args.case == "projects":
             result = workspace.project_list(page, args.base, args.local_db)
         else:
-            role = "分析员" if args.case in {"feed-failure", "history"} else "复核员"
+            role = "分析员" if args.case in {"feed-failure", "history", "states"} else "复核员"
             run = login_demo(page, args.base, role=role)
-            result = cases[args.case](page, run)
+            result = active_run.check(page, run, args.local_db) if args.case == "states" else cases[args.case](page, run)
         if args.screenshot_dir and args.case in {"workspace", "graph"}:
             stage(page, "开始模拟" if args.case == "workspace" else "图谱构建")
             subject = page.locator(".event-panel article" if args.case == "workspace" else ".network-map svg")

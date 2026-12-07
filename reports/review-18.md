@@ -23,6 +23,8 @@
 
 相同断言在前一产品均返回 1，在最终产品均返回 0。两种尺寸重新通过 `workspace`、`graph`、`feed`；桌面独立通过 `feed-failure`。实际再查第 40 轮 E320 的直接父帖为 E319，两端均在当前视口打开。桌面右区实滚 625 px，侧栏仍在 y=0，退出按钮仍在 y=854。新截图保存在可选截图目录的 `workspace-1440-overview.png` 与 `workspace-390-overview.png`。
 
+在另一份空 SQLite 中从分析员页面启动 8 步快速运行。正常 worker 先用仓库的受控模型写入 1 条决策，再在模型未配置的情况下停于检查点。页面经正常轮询依次显示已排队、运行中 1/8、运行失败 1/8。复核员打开同一失败运行，能读取进度和完整运行编号，页面没有重试按钮。原分析员点击「从检查点重试」，同一运行回到已排队，已有的第一条发言逐字段一致。
+
 ## 复跑
 
 先在待测代码准备原始案例 PDF，执行 `make web` 并启动带有独立临时数据库的 API。以下 `--local-db` 指向这一实例的同一 SQLite 文件。保留 `--screenshot-dir` 可取得两种尺寸的初始视图与事件流截图。
@@ -32,6 +34,7 @@ uv run --script reports/browser_review/run.py workspace --base http://127.0.0.1:
 uv run --script reports/browser_review/run.py workspace --base http://127.0.0.1:18718 --channel chrome --width 390 --screenshot-dir runtime/browser-review
 uv run --script reports/browser_review/run.py projects --base http://127.0.0.1:18718 --channel chrome --local-db /绝对路径/独立临时库.sqlite
 uv run --script reports/browser_review/run.py history --base http://127.0.0.1:18718 --channel chrome
+uv run --script reports/browser_review/run.py states --base http://127.0.0.1:18720 --channel chrome --local-db /绝对路径/单独状态复核库.sqlite
 ```
 
 两种尺寸的 `workspace` 以及单独的 `projects`、`history` 在上述产品提交均返回 0。项目和对话造数只在回环地址运行，用户、模型状态和数据都与公网资料隔离。
