@@ -150,3 +150,15 @@ def ask(
             tokens=tokens,
             call_id=call_id,
         )
+
+
+def ask_json(path, model, project, purpose, instruction, payload, request_id, **options):
+    for attempt in range(3):
+        prompt = instruction
+        if attempt:
+            prompt += " 上次结果无法解析。请精简文字，转义字符串中的引号，只输出完整闭合的 JSON。"
+        try:
+            return ask(path, model, project, purpose, prompt, payload, request_id, **options)
+        except ModelFailure as failure:
+            if attempt == 2 or failure.code not in {"model_invalid_json", "model_output_limit"}:
+                raise

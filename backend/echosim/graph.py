@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from .access import error, project_for
 from .artifacts import generate, require_text, stage
 from .db import connect
-from .model import ModelFailure, ask
+from .model import ModelFailure, ask_json
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/graph")
 BATCH_SIZE = 2  # each evidence chunk contains at most 520 characters
@@ -213,30 +213,8 @@ def build_graph(request: Request, project_id: str):
 
         def extract(batch):
             rows = {k: {"page": v["page"], "text": v["text"]} for k, v in batch.items()}
-            prompt = INSTRUCTION
-            for attempt in range(3):
-                try:
-                    raw = ask(
-                        path,
-                        model,
-                        project_id,
-                        "graph",
-                        prompt,
-                        {"sources": rows},
-                        request_id,
-                        max_tokens=5000,
-                    )
-                    break
-                except ModelFailure as failure:
-                    if attempt == 2 or failure.code not in {
-                        "model_invalid_json",
-                        "model_output_limit",
-                    }:
-                        raise
-                    prompt = (
-                        INSTRUCTION
-                        + " 上次结果无法解析。请缩短标签及关系描述，严格闭合 JSON，避免引号嵌套。"
-                    )
+            raw = ask_json(path, model, project_id, "graph", INSTRUCTION, {"sources": rows},
+                           request_id, max_tokens=5000)
             part = validate_graph(raw, batch)
             with connect(path) as conn:
                 conn.execute(
