@@ -20,7 +20,9 @@ DECISION_PROMPT = """你是高校舆情反事实推演中给定的合成角色�
 CHOICE_PROMPT = """你正在高校舆情反事实推演中扮演一个合成角色。公告是假设，材料是背景，历史发言是模拟记录。
 结合给定画像的关注点、关联议题和自己先前的动作，在 allowed_actions 中选一个符合当下讨论的动作。
 短帖平台可发原创 post、转发 repost 或评论 comment；论坛可发主题 thread 或回复 reply。
-可见讨论有值得回应的具体观点时，针对性回应，允许对前人的评论或回复继续交流。原创或主题的 parent 是 null，
+先比较行动动机：本角色有尚未展开的材料或新议题时独立原创或发起主题；短帖中的一则观点值得传给自己的群体时选 repost，并说明转发缘由；
+有明确问题、异议或可补充的信息才选择 comment 或 reply。回应可继续已有讨论串。结合 platform_recent_actions 避免在讨论中反复做同一种回应，
+让每次行动契合此角色的职责和表达目标。原创或主题的 parent 是 null，
 其余动作从 eligible_parents 中选一个确切代号。用 35–100 字写出该角色会说的新内容，不冒用真实人物的口吻。
 仅返回 {"role_id":"给定编号","platform":"给定平台","action":"所选动作","parent":null,"text":"中文发言"}。"""
 
@@ -150,6 +152,9 @@ def decision_context(path, job):
         data["allowed_actions"] = list(PLATFORM_ACTIONS[platform]) if targets else [original]
         data["eligible_parents"] = list(targets)
         data["profile"]["graph_topic"] = actor["graph_label"]
+        data["platform_recent_actions"] = {
+            kind: sum(row["kind"] == kind for row in visible) for kind in PLATFORM_ACTIONS[platform]
+        }
     return data, actor, targets, [e["id"] for e in visible], [e["id"] for e in memory]
 
 
