@@ -113,14 +113,14 @@ async function login() {
               :disabled="busy"
               @click="enterDemo('analyst')"
             >
-              {{ preparing === 'analyst' ? '正在载入…' : '体验分析员' }}
+              {{ preparing === 'analyst' ? '正在载入…' : '以分析员体验' }}
             </button>
             <button
               type="button"
               :disabled="busy"
               @click="enterDemo('reviewer')"
             >
-              {{ preparing === 'reviewer' ? '正在载入…' : '体验复核员' }}
+              {{ preparing === 'reviewer' ? '正在载入…' : '以复核员体验' }}
             </button>
           </div>
         </div>

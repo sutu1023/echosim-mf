@@ -79,7 +79,7 @@ def user_for(request: Request, operation: str = "session.read", project_id: str 
     with connect(request.app.state.db_path) as conn:
         row = conn.execute(
             """SELECT u.id,u.username,u.display_name,u.role,d.project_id AS demo_project_id,d.run_id AS demo_run_id
-               FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN demo_visitors d ON u.id IN (d.analyst_id,d.reviewer_id)
+               FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN demo_visitors d ON d.analyst_id=u.id OR d.reviewer_id=u.id
                WHERE s.token_hash=? AND s.expires_at>?""",
             (token_hash(token), int(time.time())),
         ).fetchone()
