@@ -13,6 +13,36 @@ from pypdf import PdfReader
 from common import event_number, get_json, in_view, require, stage, verify_source
 
 
+def opening(page, run):
+    feed = page.locator(".event-panel")
+    feed.locator("article").first.wait_for()
+    viewport = page.viewport_size
+    scroll = page.evaluate("() => [scrollY, document.querySelector('.work-main').scrollTop]")
+    require(scroll == [0, 0], f"测量前页面已滚动：{scroll}")
+    round_picker = feed.get_by_role("combobox", name="事件轮次")
+    bounds = round_picker.bounding_box()
+    if viewport["width"] == 390:
+        require(bounds and bounds["y"] >= 0 and bounds["y"] + bounds["height"] <= viewport["height"],
+                f"初始轮次控件下沿 {bounds['y'] + bounds['height']:.1f}px，视口高度 {viewport['height']}px")
+        round_picker.select_option("40")
+        expect(feed.locator("article")).to_have_count(8)
+        return {"initial_scroll": scroll, "round_control_bottom": round(bounds["y"] + bounds["height"])}
+    first_lines = []
+    for column in feed.locator(".event-columns > section").all():
+        first = column.locator("article p").first
+        result = first.evaluate("""e => {
+            const node = e.firstChild, r = document.createRange();
+            r.setStart(node, 0); r.setEnd(node, 1);
+            const b = r.getBoundingClientRect();
+            return {top:b.top, bottom:b.bottom, left:b.left, right:b.right};
+        }""")
+        first_lines.append(result)
+    require(len(first_lines) == 2 and all(0 <= r["top"] and r["bottom"] <= viewport["height"] and
+            0 <= r["left"] < r["right"] <= viewport["width"] for r in first_lines),
+            f"两个平台首条正文开头的下沿为 {[round(r['bottom']) for r in first_lines]}px，视口高度 {viewport['height']}px")
+    return {"initial_scroll": scroll, "platform_first_text_bottoms": [round(r["bottom"]) for r in first_lines]}
+
+
 def page_option(scope, number):
     picker = scope.get_by_role("combobox", name=re.compile("页"))
     picker.select_option(str(number))
@@ -58,6 +88,7 @@ def check(page, run):
     project = run.rsplit("/runs/", 1)[0]
     feed = page.locator(".event-panel")
     expect(feed.locator("article").first).to_be_visible()
+    initial = opening(page, run)
     geom = scroll_workspace(page)
     expect(page.locator(".identity")).to_contain_text("复核员")
     expect(page.get_by_role("button", name=re.compile("启动新的推演|^启动推演$"))).to_have_count(0)
@@ -75,6 +106,14 @@ def check(page, run):
         require(len(texts) == len(expected) == 4 and
                 all(event_number(e["ordinal"]).search(text) and e["text"] in text for e,text in zip(expected,texts)),
                 f"{platform} 末轮编号或原文不匹配")
+    last_event = events[-1]
+    last_parent = get_json(page, run + "/events/" + last_event["parent_id"])
+    feed.locator("article").filter(has_text=event_number(last_event["ordinal"])).get_by_role("button", name="查看关联原帖").click()
+    parent_dialog = page.get_by_role("dialog")
+    in_view(page, parent_dialog)
+    expect(parent_dialog).to_contain_text(last_parent["text"])
+    expect(parent_dialog).to_contain_text(event_number(last_parent["ordinal"]))
+    page.keyboard.press("Escape")
     if page.viewport_size["width"] == 390:
         columns = feed.locator(".event-columns > section")
         upper, lower = columns.nth(0).bounding_box(), columns.nth(1).bounding_box()
@@ -131,7 +170,8 @@ def check(page, run):
     for entry in sections:
         require(entry["title"] in full_text and "".join(entry["text"].split())[:22] in full_text,
                 f"下载 PDF 缺少章节正文：{entry['title']}")
-    return {**geom, "round_40_events": 8, "roles": len(observed), "last_role_page": last["source"]["page"],
+    return {**initial, **geom, "round_40_events": 8, "last_parent": last_parent["ordinal"],
+            "roles": len(observed), "last_role_page": last["source"]["page"],
             "chapters": len(sections), "full_pdf_pages": len(reader.pages)}
 
 

@@ -17,7 +17,8 @@ import workspace
 
 def main():
     cases = {"feed": feed.check, "feed-failure": feed.race_and_failure, "graph": graph.check,
-             "workspace": workspace.check, "history": workspace.history, "projects": workspace.project_list}
+             "workspace": workspace.check, "opening": workspace.opening,
+             "history": workspace.history, "projects": workspace.project_list}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=cases)
     parser.add_argument("--base", required=True)
