@@ -10,10 +10,11 @@ from playwright.sync_api import sync_playwright
 
 from common import login_demo
 import feed
+import graph
 
 
 def main():
-    cases = {"feed": feed.check, "feed-failure": feed.race_and_failure}
+    cases = {"feed": feed.check, "feed-failure": feed.race_and_failure, "graph": graph.check}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=cases)
     parser.add_argument("--base", required=True)
