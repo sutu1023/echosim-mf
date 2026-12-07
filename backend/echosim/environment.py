@@ -156,7 +156,8 @@ def list_environments(request: Request, project_id: str):
     with connect(request.app.state.db_path) as conn:
         rows = conn.execute(
             """SELECT id,COALESCE(json_extract(content,'$.model'),model) AS model,created_at,json_extract(content,'$.rounds') AS rounds,
-                      json_extract(content,'$.profile') AS profile,json_extract(content,'$.total_steps') AS total_steps
+                      json_extract(content,'$.profile') AS profile,json_extract(content,'$.total_steps') AS total_steps,
+                      json_array_length(content,'$.roles') AS role_count
                FROM artifacts WHERE project_id=? AND kind='environment' AND status='complete' ORDER BY rowid DESC""",
             (project_id,),
         ).fetchall()

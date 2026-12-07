@@ -12,6 +12,7 @@ type Environment = {
   rounds: number
   created_at: string
   total_steps?: number
+  role_count: number
 }
 type Run = {
   run_id: string
@@ -133,7 +134,7 @@ onUnmounted(() => window.clearInterval(timer))
         >环境快照<select v-model="selectedEnv" required>
           <option value="" disabled>请先保存环境</option>
           <option v-for="e in envs" :value="e.id" :key="e.id">
-            {{ new Date(e.created_at).toLocaleString('zh-CN') }} · 各
+            {{ new Date(e.created_at).toLocaleString('zh-CN') }} · {{ e.role_count }} 名角色 · 各
             {{ e.rounds }} 轮 · {{ e.total_steps || e.rounds * 4 }} 个决策 ·
             {{ e.id.slice(0, 6) }}
           </option>

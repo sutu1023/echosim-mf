@@ -18,6 +18,7 @@ type Layer = {
   events: SimulatedEvent[]
 }
 const round = ref(1),
+  showPropagation = ref(true),
   layer = ref<Layer | null>(null),
   graph = ref<Graph | null>(null)
 const version = ref(''),
@@ -72,6 +73,9 @@ watch(
       <span class="pill">模拟传播</span>
     </div>
     <div class="network-controls">
+      <button type="button" aria-label="显示模拟传播层" :aria-pressed="showPropagation" @click="showPropagation=!showPropagation">
+        {{ showPropagation ? '隐藏模拟传播层' : '显示模拟传播层' }}
+      </button>
       <label
         >查看轮次<select v-model.number="round">
           <option v-for="n in rounds" :key="n" :value="n">第 {{ n }} 轮</option>
@@ -85,17 +89,17 @@ watch(
     <template v-if="layer && graph">
       <p><b>假设公告</b>　{{ layer.announcement }}</p>
       <p class="network-legend">
-        <span>材料实体与关系</span><span>截至本轮的模拟传播</span
-        ><span>本轮新增</span>
+        <span>材料实体与关系</span><span v-if="showPropagation">截至本轮的模拟传播</span
+        ><span v-if="showPropagation">本轮新增</span>
       </p>
       <NetworkMap
         :project-id="projectId"
         :graph="graph"
-        :events="layer.events"
+        :events="showPropagation ? layer.events : undefined"
         :round="round"
         @event="chosen = $event"
       />
-      <label
+      <label v-if="showPropagation"
         >本轮发言<select
           :value="chosen?.id || ''"
           @change="
@@ -111,7 +115,7 @@ watch(
           </option>
         </select></label
       >
-      <article v-if="chosen" class="source-text">
+      <article v-if="showPropagation && chosen" class="source-text">
         <header>
           <strong>模拟发言 #{{ chosen.ordinal }} · {{ chosen.identity }}</strong
           ><button @click="chosen = null">关闭</button>
