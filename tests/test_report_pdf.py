@@ -5,8 +5,14 @@ from fastapi.testclient import TestClient
 from echosim.access import provision_user
 from echosim.app import create_app
 from echosim.db import connect
+from echosim.report_pdf import material_excerpt
 from test_report import ReportModel, completed_run
 from test_simulation import new_run
+
+
+def test_only_local_print_source_line_is_removed():
+    raw = "事件原文 7/25\nfile:///Users/example/Downloads/p (1).html 7/25\n正文含 file:///notes.html 7/25\nfile:///notes.html\n结束"
+    assert material_excerpt(raw) == "事件原文 7/25\n正文含 file:///notes.html 7/25\nfile:///notes.html\n结束"
 
 
 def test_download_pins_published_version_and_offline_references(tmp_path):

@@ -20,12 +20,16 @@ h3 { font-size: 11pt; margin: 4mm 0 1mm; break-after: avoid }
 p, blockquote { margin: 1.5mm 0 3mm; white-space: pre-wrap; overflow-wrap: anywhere; orphans: 2; widows: 2 }
 blockquote { padding-left: 4mm; border-left: .7mm solid #a9bea9 }
 .meta { font-size: 8pt; color: #52675b }
-.appendix { break-before: page }
 a { color: #155a43; text-decoration: underline }
 """
 MENTION = re.compile(
     r"(?<![a-z_])(?:[deｄｅＤＥ]\s*[0-9０-９]+|(?:模拟发言|发言|事件)\s*#\s*\d+)", re.I
 )
+PRINT_FOOTER = re.compile(r"\s*file:///[^\r\n]+\.html?[ \t]+\d+[ \t]*/[ \t]*\d+[ \t]*", re.I)
+
+
+def material_excerpt(text):
+    return "\n".join(line for line in text.split("\n") if not PRINT_FOOTER.fullmatch(line))
 
 
 def linked_text(text, links):
@@ -56,7 +60,7 @@ def evidence_entry(conn, project, run, ref, roles):
             (project, ref["document_id"], ref["id"], ref["page"]),
         ).fetchone()
         if row:
-            return f"材料 · {row['filename']} · 物理第 {row['page']} 页", row["text"]
+            return f"材料 · {row['filename']} · 物理第 {row['page']} 页", material_excerpt(row["text"])
     elif ref["kind"] == "event":
         row = conn.execute(
             """SELECT e.* FROM events e JOIN runs r ON r.id=e.run_id
@@ -95,11 +99,13 @@ def report_html(path, project, run, version, created_at, content, env):
                 key = (ref["kind"], ref["id"])
                 if key not in entries:
                     heading, quote = evidence_entry(conn, project, run, ref, roles)
-                    entries[key] = (f"ref-{len(entries) + 1}", heading, quote)
-                anchor, heading, _ = entries[key]
+                    entries[key] = (f"ref-{len(entries) + 1}", heading, quote, [])
+                anchor, heading, _, aliases = entries[key]
                 alias = ref.get("alias")
                 if alias:
                     links[alias] = anchor
+                    if alias not in aliases:
+                        aliases.append(alias)
                 chips.append(f'<a href="#{anchor}">{e(alias or heading)}</a>')
             parts.append(
                 f"<section><h2>{e(section['title'])}</h2><p>{linked_text(section['text'], links)}</p>"
@@ -109,7 +115,8 @@ def report_html(path, project, run, version, created_at, content, env):
             parts.append("</section>")
     if entries:
         parts.append('<section class="appendix"><h2>证据附录</h2>')
-        for anchor, heading, text in entries.values():
+        for anchor, heading, text, aliases in entries.values():
+            heading = " · ".join([*aliases, heading])
             parts.append(
                 f'<h3 id="{anchor}">{e(heading)}</h3><blockquote>{e(text)}</blockquote>'
             )
