@@ -97,9 +97,10 @@ def check(page, run):
 
     stage(page, "开始模拟")
     tab = page.get_by_role("button", name="逐轮传播图", exact=True)
+    panel = page.locator(".propagation-panel")
+    tab.or_(panel.get_by_role("heading", name="逐轮传播图")).first.wait_for()
     if tab.count():
         tab.click()
-    panel = page.locator(".propagation-panel")
     plot = panel.get_by_role("group", name="材料实体及有向关系图")
     plot.locator(".graph-node").first.wait_for()
     panel.get_by_label("定位实体").select_option(hub["id"])

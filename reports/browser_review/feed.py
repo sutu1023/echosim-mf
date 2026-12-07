@@ -27,7 +27,9 @@ def trigger(feed, child):
 
 def check_parent(page, dialog, event):
     expect(dialog.get_by_text(event["text"], exact=True)).to_be_visible()
-    in_view(page, dialog)
+    bounds = in_view(page, dialog)
+    require(bounds["x"] + bounds["width"] <= page.viewport_size["width"] + 1 and
+            bounds["y"] + bounds["height"] <= page.viewport_size["height"] + 1, "原帖窗口超出视口边界")
     content = dialog.inner_text()
     require(event_number(event["ordinal"]).search(content), "缺少父帖准确序号")
     require(("短帖" if event["platform"] == "shortpost" else "论坛") in content, "缺少父帖平台")
