@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),UNIQUE(run_id,ordinal)
 );
 CREATE INDEX IF NOT EXISTS events_channel ON events(run_id,platform,ordinal);
+CREATE INDEX IF NOT EXISTS events_actor ON events(run_id,role_id,ordinal);
 
 CREATE TABLE IF NOT EXISTS project_skills (
     project_id TEXT NOT NULL REFERENCES projects(id), skill_id TEXT NOT NULL, enabled INTEGER NOT NULL,

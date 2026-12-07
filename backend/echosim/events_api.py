@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
 from .access import audit, error, project_for
 from .db import connect
@@ -10,21 +10,20 @@ router = APIRouter(prefix="/api/v1/projects/{project_id}/runs/{run_id}")
 
 
 @router.get("/events")
-def events(request: Request, project_id: str, run_id: str):
+def events(request: Request, project_id: str, run_id: str, after: int = Query(0, ge=0)):
     project_for(request, project_id, "event.list")
     get_run(request.app.state.db_path, project_id, run_id)
-    return read_events(request.app.state.db_path, project_id, run_id)
+    return read_events(request.app.state.db_path, project_id, run_id, after=after)
 
 
 @router.get("/events/{event_id}")
 def one_event(request: Request, project_id: str, run_id: str, event_id: str):
     project_for(request, project_id, "event.read")
     get_run(request.app.state.db_path, project_id, run_id)
-    rows = read_events(request.app.state.db_path, project_id, run_id)
-    event = next((e for e in rows if e["id"] == event_id), None)
-    if not event:
+    rows = read_events(request.app.state.db_path, project_id, run_id, event_id=event_id)
+    if not rows:
         raise error(404, "event_not_found", "找不到本次运行的发言。")
-    return event
+    return rows[0]
 
 
 @router.get("/replay")

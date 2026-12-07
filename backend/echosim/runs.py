@@ -29,7 +29,8 @@ def enqueue(path, project, snapshot_id, key, hook):
     with connect(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
         environment = conn.execute(
-            """SELECT json_extract(content,'$.rounds') AS rounds FROM artifacts WHERE project_id=? AND id=?
+            """SELECT json_extract(content,'$.rounds') AS rounds, json_extract(content,'$.total_steps') AS total_steps
+               FROM artifacts WHERE project_id=? AND id=?
                 AND kind='environment' AND status='complete'""",
             (project, snapshot_id),
         ).fetchone()
@@ -47,7 +48,7 @@ def enqueue(path, project, snapshot_id, key, hook):
         rounds = environment["rounds"]
         conn.execute(
             "INSERT INTO runs(id,project_id,environment_id,idempotency_key,rounds,total_steps) VALUES (?,?,?,?,?,?)",
-            (run_id, project, snapshot_id, key, rounds, rounds * 4),
+            (run_id, project, snapshot_id, key, rounds, environment["total_steps"] or rounds * 4),
         )
         if hook:
             hook()
