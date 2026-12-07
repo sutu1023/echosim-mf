@@ -39,9 +39,14 @@ def verify(directory, replay, graph, report):
     original = (directory / "wuhan-reputation.pdf").read_bytes()
     if hashlib.sha256(original).hexdigest() != sample["document_sha256"]:
         raise ValueError("模板与原件指纹不符")
+    # The version-specific graph reader returns the content directly.
+    graph_content = graph.get("content", graph)
+    graph_id = replay["environment"]["graph_version"]
+    if graph.get("version_id", graph_id) != graph_id:
+        raise ValueError("图谱版本与源运行的环境快照不符")
     identifiers = {
         "@DOCUMENT@": replay["environment"]["roles"][0]["source"]["document_id"],
-        "@GRAPH@": graph["version_id"],
+        "@GRAPH@": graph_id,
         "@ENVIRONMENT@": replay["environment"]["id"],
         "@RUN@": replay["run"]["run_id"],
         "@REPORT@": report["version_id"],
@@ -56,14 +61,14 @@ def verify(directory, replay, graph, report):
         manifest, identifiers, "manifest",
     )
     compare(sample["run"], replay["run"], identifiers, "run")
-    compare(sample["graph"]["content"], graph["content"], identifiers, "graph")
+    compare(sample["graph"]["content"], graph_content, identifiers, "graph")
     compare(sample["environment"]["content"], replay["environment"], identifiers, "environment")
     compare(sample["events"], replay["events"], identifiers, "events")
     compare(sample["report"]["content"], report["content"], identifiers, "report")
     return {
         "source_run": manifest["source_run"],
-        "nodes": len(graph["content"]["nodes"]),
-        "edges": len(graph["content"]["edges"]),
+        "nodes": len(graph_content["nodes"]),
+        "edges": len(graph_content["edges"]),
         "roles": len(replay["environment"]["roles"]),
         "events": len(replay["events"]),
         "report_references": sum(len(s["references"]) for s in report["content"]["sections"]),
