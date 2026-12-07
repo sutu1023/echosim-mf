@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, download, messageOf, type Project } from './api'
 import ResearchReferences from './ResearchReferences.vue'
 import { type AnalysisRun, type ReportStage, type Skill } from './research'
@@ -8,6 +8,11 @@ const props = defineProps<{ project: Project; run: AnalysisRun }>()
 const base = '/projects/' + props.project.id
 const uri = base + '/runs/' + props.run.run_id + '/report'
 const data = ref<ReportStage | null>(null)
+const sectionId = ref('')
+const activeSection = computed(() => {
+  const sections = data.value?.content?.sections || []
+  return sections.find(section => section.id === sectionId.value) || sections[0]
+})
 const busy = ref(false)
 const toggling = ref(false)
 const problem = ref('')
@@ -150,17 +155,18 @@ onUnmounted(() => {
       <p v-if="data.status === 'failed'" class="notice">
         下方为最近一次成功生成的报告。
       </p>
-      <section
-        v-for="part in data.content.sections"
-        :key="data.version_id + part.id"
-        class="report-section"
-      >
-        <h4>{{ part.title }}</h4>
-        <p>{{ part.text }}</p>
+      <label v-if="activeSection" class="chapter-selector">报告章节
+        <select :value="activeSection.id" @change="sectionId = ($event.target as HTMLSelectElement).value">
+          <option v-for="(part, i) in data.content.sections" :key="part.id" :value="part.id">{{ i + 1 }} / {{ data.content.sections.length }} · {{ part.title }}</option>
+        </select>
+      </label>
+      <section v-if="activeSection" :key="data.version_id + activeSection.id" class="report-section">
+        <h4>{{ activeSection.title }}</h4>
+        <p>{{ activeSection.text }}</p>
         <ResearchReferences
           :project-id="project.id"
           :run-id="run.run_id"
-          :references="part.references"
+          :references="activeSection.references"
         />
       </section>
     </article>

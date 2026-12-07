@@ -49,3 +49,9 @@ curl --noproxy '*' -fsS http://127.0.0.1:8097/health
 ```
 
 从外网用实际 IP 验证 `http://<IP>/health` 重定向到 HTTPS，`https://<IP>/health` 返回 200。浏览器打开应用后，依次验证登录、读写权限与原 PDF 回查。账号创建使用根 README 中的管理命令，口令从终端提示或标准输入传入。部署复测记录位于 `reports/`。
+
+## GitHub Pages 入口
+
+仓库的 Pages 发布来源为 GitHub Actions。`EchoSim public entry` 在主分支的静态入口页或工作流发生变动时发布 `ops/pages/`，也支持在 Actions 页面手动重新发布。浏览器打开项目网址后会进入现有 HTTPS 服务，原站负责会话、项目访问及历史运行读取。[打开 EchoSim](https://sutu1023.github.io/echosim-mf/)
+
+服务器地址变更时，同步更新静态页的工作台链接和对应的 `frontend/tests/pages_entry.test.mjs` 回归。用真实浏览器分别打开入口首页、带项目片段的链接及带运行片段的链接，核对最终地址和实际打开的数据。

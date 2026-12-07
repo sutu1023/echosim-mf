@@ -33,8 +33,14 @@
 | 增强图谱与推演 | `expand-evidence-graph-and-simulation` | 从材料关系回到原文，在 50 人完整运行中逐轮核对传播边、父帖与原始事件编号。 |
 | 研判报告 PDF | `export-grounded-report-pdf` | 从报告详情下载当前成功版本，在离线 PDF 内核对材料页码和模拟发言。 |
 | 浏览器体验项目 | `add-demo-login` | 同一访客的两种角色进入同一案例，访客间隔离，复核员可下载报告，分析员可选择快速或完整推演。 |
+| 图谱可读性 | `improve-graph-readability` | 桌面及手机从主要实体进入完整图谱，查阅枢纽全部邻接关系及材料出处。[图谱概览独立验收](../reports/review-17.md) |
+| 事件流原帖 | `fix-event-feed-parent-post` | 从短帖和论坛的卡片在当前视口核对直接父帖、继续上溯并回到原按钮。[原帖独立验收](../reports/review-16.md) |
+| 工作台浏览 | `improve-workspace-navigation` | 主内容单独滚动，项目、角色、对话、模拟轮次与报告章节可直接定位。[工作台独立验收](../reports/review-18.md) |
+| 公网项目名入口 | `add-github-pages-entry` | 从项目名地址进入原服务，已有会话及受权深链可用，体验身份进入自己的案例。[公网入口独立验收](../reports/review-19.md) |
 
 ## 证据与外部资源
+
+图谱、原帖、工作台和公网入口的候选提交、远端 CI 与恢复核验由此次发布记录汇总。[本轮工作台发布](../reports/2026-12-07-workspace-release.md) · [打开 EchoSim](https://sutu1023.github.io/echosim-mf/)
 
 2026 年 12 月 7 日增强版的公网新运行、回滚版本、恢复摘要和远端 CI 见[本次发布记录](../reports/2026-12-07-public-release.md)。本地独立验收分项记录了[体验登录](../reports/review-13.md)、[图谱与推演](../reports/review-14.md)和[报告 PDF](../reports/review-15.md)。
 

@@ -1,0 +1,133 @@
+"""Inspect the real SVG, labels, source links and frozen round overlay in Chromium."""
+from collections import Counter
+from itertools import combinations
+import re
+
+from playwright.sync_api import expect
+
+from common import get_json, require, stage, verify_source
+
+
+def material_positions(svg):
+    return svg.locator('[aria-label^="查看实体 "]').evaluate_all(
+        """nodes => Object.fromEntries(nodes.map(n => [n.getAttribute('aria-label').slice(5),
+                                                       n.getAttribute('transform')]))""")
+
+
+def check(page, run):
+    project = run.rsplit("/runs/", 1)[0]
+    data = get_json(page, project + "/graph")["content"]
+    by_name = {n["label"]: n for n in data["nodes"]}
+    names = {n["id"]: n["label"] for n in data["nodes"]}
+    require((len(by_name), len(data["edges"])) == (319, 356), "图谱验收需使用固定武大案例")
+    degree = Counter(i for edge in data["edges"] for i in {edge["from"], edge["to"]})
+    stage(page, "图谱构建")
+    graph = page.locator(".network-map")
+    svg = graph.get_by_role("group", name="材料实体及有向关系图")
+    svg.locator(".graph-node").first.wait_for()
+    positions = material_positions(svg)
+    cap = 8 if page.viewport_size["width"] == 390 else 16
+    require(0 < len(positions) <= cap, f"初始可见 {len(positions)} 个实体，视口上限 {cap}")
+    shown = {by_name[name]["id"] for name in positions}
+    require(min(degree[n] for n in shown) >= max(degree[n] for n in names if n not in shown),
+            "概览遗漏连接数更高的实体")
+    expect(graph).to_contain_text(re.compile(r"全图\s*319\s*个实体、\s*356\s*条材料关系"))
+    labels = svg.locator(".graph-node text").evaluate_all(
+        """els => els.map(e => {const r = e.getBoundingClientRect();
+                   return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,text:e.textContent}})""")
+    require(len(labels) >= 2, "概览未展示可对照的多个标签")
+    for a, b in combinations(labels, 2):
+        overlaps = (a["x"] < b["right"] and a["right"] > b["x"] and
+                    a["y"] < b["bottom"] and a["bottom"] > b["y"])
+        require(not overlaps, f"标签相交：{a['text']}、{b['text']}")
+
+    initial_view = svg.get_attribute("viewBox")
+    graph.get_by_role("button", name="放大图谱").click()
+    zoomed = svg.get_attribute("viewBox")
+    require(zoomed != initial_view, "放大未改变取景")
+    svg.scroll_into_view_if_needed()
+    box = svg.bounding_box()
+    page.mouse.move(box["x"] + 10, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 45, box["y"] + box["height"] / 2 + 20, steps=3)
+    page.mouse.up()
+    require(svg.get_attribute("viewBox") != zoomed, "拖动未移动取景")
+    graph.get_by_role("button", name="全图").click()
+    expect(svg).to_have_attribute("viewBox", initial_view)
+
+    search = graph.get_by_role("searchbox", name="搜索实体")
+    choose = graph.get_by_label("定位实体")
+    isolated = next(n for n in data["nodes"] if degree[n["id"]] == 0)
+    search.fill(isolated["label"])
+    choose.select_option(isolated["id"])
+    verify_source(page, graph, project, isolated["source"])
+    graph.get_by_role("button", name="全图").click()
+    graph.get_by_label("实体类型").select_option(isolated["kind"])
+    expected_ids = {n["id"] for n in data["nodes"] if n["kind"] == isolated["kind"]}
+    options = set(choose.locator("option").evaluate_all("els => els.map(e => e.value)")) - {""}
+    require(options == expected_ids, "类型筛选未覆盖完整图谱")
+    graph.get_by_role("button", name="全图").click()
+    hub = by_name["武汉大学"]
+    search.fill("WHU")
+    choose.select_option(hub["id"])
+    verify_source(page, graph, project, hub["source"])
+    incident = [e for e in data["edges"] if hub["id"] in {e["from"], e["to"]}]
+    neighbors = {names[i] for e in incident for i in {e["from"], e["to"]} - {hub["id"]}}
+    require(len(incident) == 138, "武大枢纽验收输入不符")
+    observed, batches = set(), 0
+    while True:
+        batch = set(material_positions(svg)) - {hub["label"]}
+        require(0 < len(batch) <= 8 and not batch & observed, "邻居每批数量或连续性不符")
+        observed.update(batch)
+        batches += 1
+        next_button = graph.get_by_role("button", name="下一批邻居")
+        if next_button.is_disabled():
+            break
+        next_button.click()
+    require(observed == neighbors, "分批浏览漏掉相邻实体")
+    selection = graph.locator(".graph-selection")
+    selection.get_by_text(re.compile("查看相邻关系")).click()
+    buttons = selection.locator("details button")
+    def edge_text(e):
+        return names[e["from"]] + " → " + names[e["to"]] + " · " + e["label"]
+    require(Counter(buttons.all_inner_texts()) == Counter(edge_text(e) for e in incident), "相邻关系清单与保存的边不符")
+    edge = incident[-1]
+    selection.get_by_role("button", name=edge_text(edge), exact=True).click()
+    verify_source(page, selection, project, edge["source"])
+
+    stage(page, "开始模拟")
+    tab = page.get_by_role("button", name="逐轮传播图", exact=True)
+    panel = page.locator(".propagation-panel")
+    tab.or_(panel.get_by_role("heading", name="逐轮传播图")).first.wait_for()
+    if tab.count():
+        tab.click()
+    plot = panel.get_by_role("group", name="材料实体及有向关系图")
+    plot.locator(".graph-node").first.wait_for()
+    panel.get_by_label("定位实体").select_option(hub["id"])
+    verify_source(page, panel.locator(".graph-selection"), project, hub["source"])
+    landmarks = material_positions(plot)
+    events = get_json(page, run + "/events")
+    counts = {}
+    for number in (1, 20, 40, 1):
+        panel.get_by_label("查看轮次").select_option(str(number))
+        expected = {e["ordinal"] for e in events if e["round"] <= number and e["parent_id"]}
+        links = plot.locator(".flow-link")
+        expect(links).to_have_count(len(expected))
+        drawn = links.evaluate_all("""els => els.map(e => [Number(e.getAttribute('aria-label').split('#')[1]),
+                                                             e.getAttribute('stroke')])""")
+        require({n for n, color in drawn} == expected, "显示了未来事件或漏掉已发生的传播")
+        current = {e["ordinal"] for e in events if e["round"] == number and e["parent_id"]}
+        if expected - current:
+            require({color for n,color in drawn if n in current}.isdisjoint({color for n,color in drawn if n not in current}),
+                    "当轮传播没有独立可辨色")
+        require(material_positions(plot) == landmarks, "切换轮次改变了材料位置")
+        counts[number] = len(expected)
+    toggle = panel.get_by_role("button", name="显示模拟传播层")
+    toggle.click()
+    expect(plot.locator(".flow-link")).to_have_count(0)
+    require(material_positions(plot) == landmarks, "关闭图层改变了材料位置")
+    verify_source(page, panel.locator(".graph-selection"), project, hub["source"])
+    toggle.click()
+    expect(plot.locator(".flow-link")).to_have_count(counts[1])
+    return {"overview": len(shown), "labels_without_overlap": len(labels), "hub_edges": len(incident),
+            "unique_neighbors": len(observed), "batches": batches, "propagation_edges": counts}

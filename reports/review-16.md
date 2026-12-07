@@ -37,3 +37,5 @@ uv run --script reports/browser_review/run.py feed-failure --base http://127.0.0
 ```
 
 上述命令在修复提交均返回 0。将验收脚本指向旧版服务，前两个命令均返回 1 并列出三组视口位置。未安装系统 Chrome 时，可运行 `uv run --no-project --with playwright==1.58.0 python -m playwright install chromium`，复测命令省略 `--channel chrome`。
+
+最终产品 `f30fc5f` 上线后，验收员从实际 Pages 入口复测三组原帖及末轮 E320→E319。[公网组合记录](review-19.md#最终业务版本的公网组合验收)

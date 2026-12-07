@@ -40,6 +40,8 @@ const busy = ref(false),
 const keyStorage = 'echosim-mf:launch:' + props.project.id
 let timer: number | undefined
 const selectedRun = ref('')
+const view = ref<'events' | 'propagation' | 'replay'>('events')
+const eventRound = ref(1)
 let selectionRevision = 0
 let polling = false
 
@@ -56,6 +58,8 @@ async function reveal(id: string, revision: number) {
 
 async function choose(id: string) {
   const revision = ++selectionRevision
+  view.value = 'events'
+  eventRound.value = 1
   selectedRun.value = id
   current.value = null
   problem.value = ''
@@ -118,18 +122,16 @@ onMounted(() => {
 onUnmounted(() => window.clearInterval(timer))
 </script>
 <template>
-  <section class="panel">
+  <section class="panel run-panel">
     <header class="panel-title">
       <h2>双平台推演</h2>
       <span v-if="current" class="pill">{{
         names[current.status] || current.status
       }}</span>
+      <span v-if="current && current.run_id === project.demo_run_id" class="run-origin">
+        预置案例回放 · EchoSim 预先运行
+      </span>
     </header>
-    <p class="panel-note">从已保存的环境启动推演，查看运行进度和历史记录。</p>
-    <p v-if="current && current.run_id === project.demo_run_id" class="notice">
-      预置案例回放 · 此次推演由 EchoSim
-      预先运行。可浏览逐轮传播或在研判报告中下载结果。
-    </p>
     <form
       v-if="project.role === 'analyst'"
       class="reader-controls"
@@ -159,19 +161,22 @@ onUnmounted(() => window.clearInterval(timer))
       </button>
     </form>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
-    <label v-if="runs.length" class="history-selector"
-      >历史运行<select
-        :value="selectedRun"
-        @change="choose(($event.target as HTMLSelectElement).value)"
-      >
-        <option v-for="r in runs" :key="r.run_id" :value="r.run_id">
-          {{ new Date(r.created_at).toLocaleString('zh-CN') }} ·
-          {{ r.run_id === project.demo_run_id ? '预置案例回放 · ' : '' }}
-          {{ r.run_id.slice(0, 8) }}
-        </option>
-      </select></label
-    >
-    <div v-if="current" class="scenario-box">
+    <div v-if="runs.length" class="run-overview">
+      <label class="history-selector">历史运行
+        <select :value="selectedRun" @change="choose(($event.target as HTMLSelectElement).value)">
+          <option v-for="r in runs" :key="r.run_id" :value="r.run_id">
+            {{ new Date(r.created_at).toLocaleString('zh-CN') }} ·
+            {{ r.run_id === project.demo_run_id ? '预置案例回放 · ' : '' }}
+            {{ r.run_id.slice(0, 8) }}
+          </option>
+        </select>
+      </label>
+      <div v-if="current?.status === 'completed'" class="run-completion">
+        <strong>{{ current.completed_steps }} / {{ current.total_steps }} 个决策</strong>
+        <small>运行标识 {{ current.run_id }}</small>
+      </div>
+    </div>
+    <div v-if="current && current.status !== 'completed'" class="scenario-box">
       <small>运行标识 {{ current.run_id }}</small>
       <h3>
         {{ names[current.status] || current.status }} ·
@@ -189,9 +194,16 @@ onUnmounted(() => window.clearInterval(timer))
         从检查点重试
       </button>
     </div>
-    <p v-else class="empty">此项目尚无运行。</p>
+    <p v-else-if="!runs.length && !current" class="empty">此项目尚无运行。</p>
+    <nav v-if="current" class="run-views" aria-label="模拟视图">
+      <button type="button" :aria-pressed="view === 'events'" @click="view = 'events'">双平台事件流</button>
+      <button type="button" :aria-pressed="view === 'propagation'" :disabled="current.completed_steps === 0"
+        @click="view = 'propagation'">逐轮传播图</button>
+      <button type="button" :aria-pressed="view === 'replay'" :disabled="current.status !== 'completed'"
+        @click="view = 'replay'">历史回放</button>
+    </nav>
     <RoundPropagation
-      v-if="current && current.completed_steps > 0"
+      v-if="current && view === 'propagation' && current.completed_steps > 0"
       :key="'graph' + current.run_id"
       :project-id="project.id"
       :run-id="current.run_id"
@@ -199,16 +211,18 @@ onUnmounted(() => window.clearInterval(timer))
       :progress="current.completed_steps"
     />
     <ReplayPanel
-      v-if="current?.status === 'completed'"
+      v-if="view === 'replay' && current?.status === 'completed'"
       :key="current.run_id"
       :run-id="current.run_id"
       :project-id="project.id"
     />
     <EventFeed
-      v-if="current"
+      v-if="current && view === 'events'"
+      v-model:round="eventRound"
       :project-id="project.id"
       :run-id="current.run_id"
       :progress="current.completed_steps"
+      :rounds="current.rounds"
     />
   </section>
 </template>

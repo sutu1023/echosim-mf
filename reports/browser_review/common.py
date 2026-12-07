@@ -16,8 +16,20 @@ def get_json(page, path):
     return response.json()
 
 
+def verify_source(page, section, project, citation):
+    source = section.get_by_label("材料证据")
+    target = f"{urlsplit(project).path}/documents/{citation['document_id']}/pdf#page={citation['page']}"
+    expect(source.get_by_role("link")).to_have_attribute("href", target)
+    recorded = get_json(page, project + "/evidence/chunks/" + citation["id"])
+    expect(source.locator("p")).to_have_text(recorded["text"])
+
+
 def login_demo(page, base, role="复核员"):
     page.goto(base)
+    return enter_demo(page, base, role)
+
+
+def enter_demo(page, base, role="复核员"):
     with page.expect_response(lambda r: r.url.endswith("/api/v1/auth/demo") and r.request.method == "POST") as registration:
         page.get_by_role("button", name="以" + role + "体验").click()
     response = registration.value

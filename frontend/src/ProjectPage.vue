@@ -90,7 +90,7 @@ async function share() {
 </script>
 
 <template>
-  <article class="project-detail">
+  <article class="project-detail" :class="{ 'project-run': active === 'run' }">
     <a class="back" href="#/">← 所有项目</a>
     <header class="section-heading">
       <div>
@@ -127,6 +127,7 @@ async function share() {
         v-for="step in steps"
         :key="step.id"
         :class="{ current: active === step.id }"
+        :aria-current="active === step.id ? 'step' : undefined"
         @click="active = step.id"
       >
         {{ step.label }}

@@ -2,6 +2,8 @@
 
 EchoSim 面向高校舆情分析人员，围绕武大案例，在两个站内模拟平台推演假设公告，并从报告、角色访谈回查依据。
 
+**[打开 EchoSim](https://sutu1023.github.io/echosim-mf/)**。这个免费入口会自动进入现有 HTTPS 服务。分享某次运行时，可把地址中以 `#/projects/` 开头的部分接在入口网址后；获授权的读者登录即可打开对应项目或运行。
+
 分析员登录后可导入武大案例、构图、建立六类角色、运行双平台推演，并生成报告及访谈。授权复核员可重开运行、回放事件、查看报告和对话。[里程碑与验收导航](docs/acceptance.md) · [独立验收记录](reports/) · [公网 HTTPS 部署](ops/README.md)
 
 ## 快速开始
@@ -34,7 +36,7 @@ make check-security
 uv run --frozen --python 3.12 uvicorn --app-dir backend echosim.app:app --port 8097 --no-access-log
 ```
 
-`make check` 构建 Vue、运行 FastAPI/SQLite 接口测试并严格验证 OpenSpec；安全门禁检查仓库密钥特征、npm 与 Python 依赖。GitHub Actions 对 PR 运行 `EchoSim checks` 与 `EchoSim security`。
+`make check` 构建 Vue，运行 FastAPI/SQLite 接口测试和前端定向回归，并严格验证 OpenSpec。安全门禁检查仓库密钥特征、npm 与 Python 依赖。GitHub Actions 的 `EchoSim checks` 还会以桌面和手机尺寸运行 Chrome，复核图谱、原帖和工作台。`EchoSim security` 单独报告安全检查结果。
 
 ## 账号与项目
 
@@ -66,6 +68,8 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 ## 图谱与双平台运行
 
 材料图谱按入库顺序分批处理全部片段，构建页可查看进度、按类型或名称定位实体，从相邻关系打开实际来源。环境页默认选择完整配置，生成六类共 50 名合成角色。每个平台各 40 轮，每平台每轮 4 个决策，共 320 次模型决策。快速配置使用 6 名角色、各 2 轮，每轮每平台 2 次决策，共 8 次。启动前可在环境选项和运行页核对预计规模。
+
+材料图谱先显示连接最多的实体。搜索名称或别名可定位全图中的任一实体，选中后每次浏览 8 个相邻实体。模拟页默认按轮对照短帖和论坛，选择轮次可直达该轮发言。「查看关联原帖」在当前视口打开直接父帖，关闭后可继续阅读原卡片。逐轮传播图和历史回放各有独立入口。
 
 通过现有环境入口提交 `{"profile":"full"}` 或 `{"profile":"quick"}` 即可选择新配置。原轮数请求及已保存快照沿用其既有配置。运行页的逐轮传播图叠加在该版本的材料图上，点击传播连线可回看发言与父帖。已提交的事件、顺序与角色记忆在恢复后可继续回放。
 
