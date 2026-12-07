@@ -1,0 +1,33 @@
+name: EchoSim public entry
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ops/pages/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: echosim-public-entry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ops/pages
+      - name: Publish the workspace entry
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>EchoSim 舆情推演工作台</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; background: #eff4ee; color: #183d33; }
+      body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
+      main { padding: clamp(1.5rem, 5vw, 3rem); border: 1px solid #d2ded4; border-radius: 1rem; background: white; box-shadow: 0 12px 36px #23423215; }
+      h1 { margin: 0 0 1rem; font-size: clamp(1.25rem, 5vw, 2rem); }
+      a { color: #205b47; text-underline-offset: .2em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>EchoSim 舆情推演工作台</h1>
+      <a id="entry" href="https://123.56.205.2/">进入工作台</a>
+    </main>
+    <script>
+      const entry = document.getElementById('entry')
+      const target = new URL(entry.href)
+      if (/^#\/projects\/[a-zA-Z0-9_-]+(?:\/runs\/[a-zA-Z0-9_-]+)?$/.test(location.hash)) {
+        target.hash = location.hash
+      }
+      entry.href = target.href
+      location.replace(target.href)
+    </script>
+  </body>
+</html>
