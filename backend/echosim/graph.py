@@ -46,7 +46,12 @@ def validate_graph(data, sources):
         return {k: sources[key][k] for k in ("id", "document_id", "page", "filename")}
 
     nodes, edges = data.get("nodes"), data.get("edges")
-    if not isinstance(nodes, list) or len(nodes) > 50 or not isinstance(edges, list) or len(edges) > 100:
+    if (
+        not isinstance(nodes, list)
+        or len(nodes) > 50
+        or not isinstance(edges, list)
+        or len(edges) > 100
+    ):
         raise ModelFailure("invalid_graph", "图谱需要有效的实体和关系。")
     result_nodes, result_edges, ids = [], [], set()
     for item in nodes:
@@ -55,19 +60,36 @@ def validate_graph(data, sources):
             raise ModelFailure("invalid_graph", "同一批图谱包含重复标识。")
         ids.add(key)
         aliases = item.get("aliases", [])
-        if not isinstance(aliases, list) or len(aliases) > 12 or any(
-            not isinstance(alias, str) or not 1 <= len(alias.strip()) <= 60 for alias in aliases
+        if (
+            not isinstance(aliases, list)
+            or len(aliases) > 12
+            or any(
+                not isinstance(alias, str) or not 1 <= len(alias.strip()) <= 60
+                for alias in aliases
+            )
         ):
             raise ModelFailure("invalid_graph", "实体别名结构无效。")
-        result_nodes.append({
-            "id": key, "label": require_text(item, "label", 60), "kind": require_text(item, "kind", 60),
-            "aliases": aliases, "source": source(item),
-        })
+        result_nodes.append(
+            {
+                "id": key,
+                "label": require_text(item, "label", 60),
+                "kind": require_text(item, "kind", 60),
+                "aliases": aliases,
+                "source": source(item),
+            }
+        )
     for item in edges:
         a, b = require_text(item, "from", 50), require_text(item, "to", 50)
         if a not in ids or b not in ids or a == b:
             raise ModelFailure("invalid_graph", "图谱关系的端点无效。")
-        result_edges.append({"from": a, "to": b, "label": require_text(item, "label", 90), "source": source(item)})
+        result_edges.append(
+            {
+                "from": a,
+                "to": b,
+                "label": require_text(item, "label", 90),
+                "source": source(item),
+            }
+        )
     return result_nodes, result_edges
 
 
@@ -83,7 +105,9 @@ def merge_batches(parts):
 
     for batch_nodes, _ in parts:
         for node in batch_nodes:
-            names = [name_key(x) for x in [node["label"], *node["aliases"]] if name_key(x)]
+            names = [
+                name_key(x) for x in [node["label"], *node["aliases"]] if name_key(x)
+            ]
             if not name_key(node["label"]):
                 raise ModelFailure("invalid_graph", "实体缺少有效名称。")
             for name in names:
@@ -101,10 +125,17 @@ def merge_batches(parts):
         local_ids = {}
         for node in batch_nodes:
             key = canonical(name_key(node["label"]))
-            merged = nodes.setdefault(key, {
-                "id": f"n{len(nodes) + 1}", "label": node["label"], "kind": node["kind"],
-                "source": node["source"], "sources": {}, "aliases": {},
-            })
+            merged = nodes.setdefault(
+                key,
+                {
+                    "id": f"n{len(nodes) + 1}",
+                    "label": node["label"],
+                    "kind": node["kind"],
+                    "source": node["source"],
+                    "sources": {},
+                    "aliases": {},
+                },
+            )
             local_ids[node["id"]] = merged["id"]
             cite(merged, node["source"])
             for alias in [node["label"], *node["aliases"]]:
@@ -115,10 +146,17 @@ def merge_batches(parts):
             if a == b:
                 continue
             key = (a, b, name_key(edge["label"]))
-            merged = edges.setdefault(key, {
-                "id": f"e{len(edges) + 1}", "from": a, "to": b, "label": edge["label"],
-                "source": edge["source"], "sources": {},
-            })
+            merged = edges.setdefault(
+                key,
+                {
+                    "id": f"e{len(edges) + 1}",
+                    "from": a,
+                    "to": b,
+                    "label": edge["label"],
+                    "source": edge["source"],
+                    "sources": {},
+                },
+            )
             cite(merged, edge["source"])
     for item in [*nodes.values(), *edges.values()]:
         item["sources"] = list(item["sources"].values())
@@ -169,22 +207,42 @@ def build_graph(request: Request, project_id: str):
 
     def build(model, request_id):
         with connect(path) as conn:
-            conn.execute("INSERT INTO graph_progress VALUES (?,0,?)", (request_id, len(batches)))
+            conn.execute(
+                "INSERT INTO graph_progress VALUES (?,0,?)", (request_id, len(batches))
+            )
 
         def extract(batch):
             rows = {k: {"page": v["page"], "text": v["text"]} for k, v in batch.items()}
             prompt = INSTRUCTION
             for attempt in range(3):
                 try:
-                    raw = ask(path, model, project_id, "graph", prompt, {"sources": rows}, request_id, max_tokens=5000)
+                    raw = ask(
+                        path,
+                        model,
+                        project_id,
+                        "graph",
+                        prompt,
+                        {"sources": rows},
+                        request_id,
+                        max_tokens=5000,
+                    )
                     break
                 except ModelFailure as failure:
-                    if attempt == 2 or failure.code not in {"model_invalid_json", "model_output_limit"}:
+                    if attempt == 2 or failure.code not in {
+                        "model_invalid_json",
+                        "model_output_limit",
+                    }:
                         raise
-                    prompt = INSTRUCTION + " 上次结果无法解析。请缩短标签及关系描述，严格闭合 JSON，避免引号嵌套。"
+                    prompt = (
+                        INSTRUCTION
+                        + " 上次结果无法解析。请缩短标签及关系描述，严格闭合 JSON，避免引号嵌套。"
+                    )
             part = validate_graph(raw, batch)
             with connect(path) as conn:
-                conn.execute("UPDATE graph_progress SET completed=completed+1 WHERE request_id=?", (request_id,))
+                conn.execute(
+                    "UPDATE graph_progress SET completed=completed+1 WHERE request_id=?",
+                    (request_id,),
+                )
             return part
 
         # map returns batches in corpus order even when provider responses race.
@@ -196,7 +254,8 @@ def build_graph(request: Request, project_id: str):
         graph["coverage"] = {
             "documents": len({r["document_id"] for r in sources.values()}),
             "pages": len({(r["document_id"], r["page"]) for r in sources.values()}),
-            "chunks": len(sources), "batches": len(batches),
+            "chunks": len(sources),
+            "batches": len(batches),
             "chunk_ids": [r["id"] for r in sources.values()],
         }
         return graph

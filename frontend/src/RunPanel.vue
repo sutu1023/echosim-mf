@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import EventFeed from './EventFeed.vue'
 import ReplayPanel from './ReplayPanel.vue'
+import RoundPropagation from './RoundPropagation.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 
 const props = defineProps<{ project: Project }>()
 const base = '/projects/' + props.project.id
-type Environment = { id: string; rounds: number; created_at: string }
+type Environment = {
+  id: string
+  rounds: number
+  created_at: string
+  total_steps?: number
+}
 type Run = {
   run_id: string
   environment_id: string
@@ -128,7 +134,8 @@ onUnmounted(() => window.clearInterval(timer))
           <option value="" disabled>请先保存环境</option>
           <option v-for="e in envs" :value="e.id" :key="e.id">
             {{ new Date(e.created_at).toLocaleString('zh-CN') }} · 各
-            {{ e.rounds }} 轮 · {{ e.id.slice(0, 6) }}
+            {{ e.rounds }} 轮 · {{ e.total_steps || e.rounds * 4 }} 个决策 ·
+            {{ e.id.slice(0, 6) }}
           </option>
         </select></label
       >
@@ -167,6 +174,14 @@ onUnmounted(() => window.clearInterval(timer))
       </button>
     </div>
     <p v-else class="empty">此项目尚无运行。</p>
+    <RoundPropagation
+      v-if="current && current.completed_steps > 0"
+      :key="'graph' + current.run_id"
+      :project-id="project.id"
+      :run-id="current.run_id"
+      :rounds="current.rounds"
+      :progress="current.completed_steps"
+    />
     <ReplayPanel
       v-if="current?.status === 'completed'"
       :key="current.run_id"

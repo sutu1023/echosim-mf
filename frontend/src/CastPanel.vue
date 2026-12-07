@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
 import type { Citation } from './workflow'
 import SourceDetail from './SourceDetail.vue'
@@ -12,6 +12,7 @@ interface Profile {
   focus: string
   stance: string
   source: Citation
+  graph_label?: string
 }
 interface Snapshot {
   id: string
@@ -21,14 +22,26 @@ interface Snapshot {
   announcement: string
   rounds: number
   roles: Profile[]
+  profile?: string
+  total_steps?: number
 }
 const path = '/projects/' + props.project.id + '/environments'
 const items = ref<Pick<Snapshot, 'id' | 'created_at' | 'rounds'>[]>([])
 const current = ref<Snapshot | null>(null)
 const selected = ref<Profile | null>(null)
-const rounds = ref(4),
+const profile = ref<'full' | 'quick'>('full'),
+  category = ref(''),
   busy = ref(false),
   problem = ref('')
+const categories = computed(() => [
+  ...new Set(current.value?.roles.map((role) => role.category)),
+])
+const displayed = computed(
+  () =>
+    current.value?.roles.filter(
+      (role) => !category.value || role.category === category.value,
+    ) || [],
+)
 let selectionRequest = 0
 
 async function open(id: string) {
@@ -39,6 +52,7 @@ async function open(id: string) {
     if (request !== selectionRequest) return
     current.value = snapshot
     selected.value = null
+    category.value = ''
   } catch (cause) {
     if (request === selectionRequest) problem.value = messageOf(cause)
   }
@@ -53,7 +67,7 @@ async function save() {
   try {
     await api<Snapshot>(path, {
       method: 'POST',
-      body: { rounds: rounds.value },
+      body: { profile: profile.value },
     })
     await load()
   } catch (cause) {
@@ -70,20 +84,24 @@ onMounted(() => load().catch((cause) => (problem.value = messageOf(cause))))
       <h2>推演环境</h2>
       <span v-if="current" class="pill">环境已就绪</span>
     </header>
-    <p class="panel-note">检查六类角色的材料依据，保存本次推演的初始条件。</p>
+    <p class="panel-note">
+      选择规模并保存初始条件，可逐个核对合成角色的材料依据。
+    </p>
     <form
       v-if="project.role === 'analyst'"
       class="reader-controls"
       @submit.prevent="save"
     >
       <label
-        >每个平台的轮数<input
-          type="number"
-          v-model.number="rounds"
-          min="1"
-          max="8"
-          required
-      /></label>
+        >推演规模<select v-model="profile">
+          <option value="full">
+            完整 · 50 名角色 · 每平台 40 轮 · 320 个决策
+          </option>
+          <option value="quick">
+            快速 · 6 名角色 · 每平台 2 轮 · 8 个决策
+          </option>
+        </select></label
+      >
       <button class="primary" :disabled="busy">
         {{ busy ? '正在准备…' : '保存环境快照' }}
       </button>
@@ -107,16 +125,27 @@ onMounted(() => load().catch((cause) => (problem.value = messageOf(cause))))
         <h3>{{ current.question }}</h3>
         <p><strong>假设公告</strong>　{{ current.announcement }}</p>
         <small
-          >短帖 / 论坛 · 各 {{ current.rounds }} 轮 · {{ current.model }}</small
+          >短帖 / 论坛 · 各 {{ current.rounds }} 轮 ·
+          {{ current.total_steps || current.rounds * 4 }} 个决策 ·
+          {{ current.model }}</small
         >
       </div>
-      <h3>模拟角色</h3>
+      <div class="panel-title">
+        <h3>模拟角色（{{ current.roles.length }}）</h3>
+        <label
+          >群体类别<select v-model="category">
+            <option value="">全部群体</option>
+            <option v-for="c in categories" :key="c">{{ c }}</option>
+          </select></label
+        >
+      </div>
       <div class="cast-grid">
-        <article v-for="role in current.roles" :key="role.id" class="cast-card">
+        <article v-for="role in displayed" :key="role.id" class="cast-card">
           <span class="pill">{{ role.category }}</span>
           <h4>{{ role.identity }}</h4>
           <p><b>关注点</b> {{ role.focus }}</p>
           <p><b>模拟立场</b> {{ role.stance }}</p>
+          <p v-if="role.graph_label"><b>图谱实体</b> {{ role.graph_label }}</p>
           <button @click="selected = role">
             查看依据 · 第 {{ role.source.page }} 页
           </button>

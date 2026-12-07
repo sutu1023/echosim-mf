@@ -59,7 +59,11 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 
 图谱与后续智能体使用兼容 Chat Completions 的服务端设置 `LLM_BASE_URL`、`LLM_MODEL_NAME`、`LLM_API_KEY`，可选超时 `LLM_TIMEOUT_SECONDS`。将其放入仅服务端可读的部署环境或私有 env 文件。模型不可用时可继续阅读既有材料与已发布版本。项目页「图谱构建」会真实调用模型，节点和关系均可点击回查原文。
 
-## 运行与 worker
+## 图谱与双平台运行
+
+材料图谱按入库顺序分批处理全部片段，构建页可查看进度、按类型或名称定位实体，从相邻关系打开实际来源。环境页默认选择完整配置，生成六类共 50 名合成角色。每个平台各 40 轮，每平台每轮 4 个决策，共 320 次模型决策。快速配置使用 6 名角色、各 2 轮，每轮每平台 2 次决策，共 8 次。启动前可在环境选项和运行页核对预计规模。
+
+通过现有环境入口提交 `{"profile":"full"}` 或 `{"profile":"quick"}` 即可选择新配置。原轮数请求及已保存快照沿用其既有配置。运行页的逐轮传播图叠加在该版本的材料图上，点击传播连线可回看发言与父帖。已提交的事件、顺序与角色记忆在恢复后可继续回放。
 
 `make up` 启动同一镜像的 app 和 worker，容器共享 SQLite 持久卷。模型环境变量须同时注入两个服务。开发模式下另开终端用 `PYTHONPATH=backend uv run --frozen python -m echosim.worker` 消费同一 `ECHOSIM_DB_PATH`。启动推演后 HTTP 返回 202，短帖转发与论坛回复可以点开各自平台的关联原帖。
 
@@ -85,7 +89,7 @@ docker compose exec -T app python -m echosim.backup restore --source /var/lib/ec
 ECHOSIM_DB_PATH=/私有目录/restored.sqlite3 PYTHONPATH=backend uv run --frozen python -m uvicorn echosim.app:app --host 127.0.0.1 --port 8098 --no-access-log
 ```
 
-使用同一获授权账号分别读取在线服务和恢复服务。下列命令会提示输入口令，并核对原 PDF、物理第 7 页、16 个事件、报告引用、MCP 记录及三类对话。将 `PROJECT_ID` 和 `RUN_ID` 替换为目标项目及其已完成的四轮运行。
+使用同一获授权账号分别读取在线服务和恢复服务。下列命令会提示输入口令，并核对原 PDF、物理第 7 页、快照规定的唯一事件、报告引用、MCP 记录及三类对话。将 `PROJECT_ID` 和 `RUN_ID` 替换为目标项目及其已完成的运行。
 
 ```sh
 python3 ops/verify_readback.py --base-url "$ECHOSIM_ORIGIN" --project "$PROJECT_ID" --run "$RUN_ID" --username reviewer > live.json

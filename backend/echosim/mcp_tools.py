@@ -14,7 +14,7 @@ from .evidence import search
 from .simulation import read_events
 
 SERVER_NAME = "echosim-evidence"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,10 @@ TOOLS = [
         input_schema={
             "type": "object",
             "properties": {
-                "event_id": {"type": "string", "minLength": 1, "maxLength": 120}
+                "event_id": {"type": "string", "minLength": 1, "maxLength": 120},
+                "sample": {"type": "boolean", "description": "按平台和时间选取有界代表记录"},
+                "after": {"type": "integer", "minimum": 0},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100},
             },
             "additionalProperties": False,
         },
@@ -118,6 +121,25 @@ def visible_sources(scope, query):
     return list(ranked.values())[:8]
 
 
+def spread(rows, maximum):
+    if len(rows) <= maximum:
+        return rows
+    return [rows[i * (len(rows) - 1) // (maximum - 1)] for i in range(maximum)]
+
+
+def event_sample(events, role):
+    if len(events) <= 32:
+        return events
+    own = spread([e for e in events if e["role_id"] == role], 8) if role else []
+    selected = {e["id"]: e for e in own}
+    slots = (32 - len(own)) // 2
+    for platform in ("shortpost", "forum"):
+        channel = [e for e in events if e["platform"] == platform and e["id"] not in selected]
+        for event in spread(channel, slots):
+            selected[event["id"]] = event
+    return sorted(selected.values(), key=lambda e: e["ordinal"])
+
+
 def dispatch(scope, name, arguments):
     if not scope.authorized():
         return response({"code": "scope_denied"}, True)
@@ -125,17 +147,21 @@ def dispatch(scope, name, arguments):
         query = arguments["query"]
         if isinstance(query, str) and 0 < len(query.strip()) <= 500:
             return response(visible_sources(scope, query.strip()))
-    if name == "read_run_events" and set(arguments) <= {"event_id"}:
-        event_id = arguments.get("event_id")
-        if event_id is None or isinstance(event_id, str) and 0 < len(event_id) <= 120:
+    if name == "read_run_events":
+        if set(arguments) == {"event_id"}:
+            event_id = arguments["event_id"]
+            if isinstance(event_id, str) and 0 < len(event_id) <= 120:
+                if not scope.role:
+                    return response(read_events(scope.path, scope.project, scope.run, event_id=event_id))
+                return response([e for e in visible_events(scope) if e["id"] == event_id])
+        elif arguments == {"sample": True} and type(arguments["sample"]) is bool:
+            return response(event_sample(visible_events(scope), scope.role))
+        elif set(arguments) <= {"after", "limit"}:
+            after, limit = arguments.get("after", 0), arguments.get("limit", 100)
+            if type(after) is not int or after < 0 or type(limit) is not int or not 1 <= limit <= 100:
+                return response({"code": "invalid_tool_arguments"}, True)
             events = visible_events(scope)
-            return response(
-                [
-                    event
-                    for event in events
-                    if event_id is None or event["id"] == event_id
-                ]
-            )
+            return response([e for e in events if e["ordinal"] > after][:limit] if arguments else events)
     return response({"code": "invalid_tool_arguments"}, True)
 
 

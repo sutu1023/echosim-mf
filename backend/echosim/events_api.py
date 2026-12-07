@@ -40,6 +40,26 @@ def replay(request: Request, project_id: str, run_id: str):
     }
 
 
+@router.get("/propagation")
+def propagation(request: Request, project_id: str, run_id: str, round_number: int = Query(alias="round", ge=1)):
+    project_for(request, project_id, "run.propagation")
+    path = request.app.state.db_path
+    run = get_run(path, project_id, run_id)
+    env = snapshot(path, project_id, run["environment_id"])
+    if round_number > env["rounds"]:
+        raise error(422, "invalid_round", "所选轮次超过本次运行的配置。")
+    roles = {r["id"]: r for r in env["roles"]}
+    events = []
+    for row in read_events(path, project_id, run_id, through_round=round_number):
+        role = roles[row["role_id"]]
+        events.append({
+            **{key: row[key] for key in ("id", "ordinal", "round", "platform", "kind", "text", "parent_id", "role_id", "category")},
+            "identity": role["identity"], "graph_node": role.get("graph_node"), "source": role["source"],
+        })
+    return {"graph_version": env["graph_version"], "announcement": env["announcement"],
+            "round": round_number, "rounds": env["rounds"], "events": events}
+
+
 @router.post("/resume", status_code=202)
 def resume(request: Request, project_id: str, run_id: str):
     user, _ = project_for(request, project_id, "run.resume", write=True)
