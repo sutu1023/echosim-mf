@@ -21,6 +21,8 @@ export interface GraphNode {
   label: string
   kind: string
   source: Citation
+  sources?: Citation[]
+  aliases?: string[]
 }
 export interface GraphEdge {
   id: string
@@ -28,8 +30,29 @@ export interface GraphEdge {
   to: string
   label: string
   source: Citation
+  sources?: Citation[]
 }
 export interface Graph {
   nodes: GraphNode[]
   edges: GraphEdge[]
+  coverage?: {
+    documents: number
+    pages: number
+    chunks: number
+    batches: number
+  }
+}
+export interface SimulatedEvent {
+  id: string
+  ordinal: number
+  round: number
+  platform: string
+  kind: string
+  text: string
+  parent_id: string | null
+  role_id: string
+  category: string
+  identity: string
+  graph_node: string | null
+  source: Citation
 }

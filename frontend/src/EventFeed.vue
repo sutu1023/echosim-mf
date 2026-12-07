@@ -23,6 +23,7 @@ const rows = ref<EventItem[]>([]),
 const names: Record<string, string> = {
   post: '原创短帖',
   repost: '转发',
+  comment: '评论',
   thread: '论坛主题',
   reply: '回复',
 }
@@ -31,19 +32,24 @@ const platforms = [
   { id: 'forum', name: '论坛平台' },
 ]
 let version = 0
+let loadedRun = ''
 watch(
   () => [props.runId, props.progress],
   async () => {
     const current = ++version
+    if (loadedRun !== props.runId) {
+      loadedRun = props.runId
+      rows.value = []
+      selected.value = null
+    }
     const url =
       '/projects/' + props.projectId + '/runs/' + props.runId + '/events'
     try {
-      const events = await api<EventItem[]>(url)
+      const last = rows.value.at(-1)?.ordinal || 0
+      const events = await api<EventItem[]>(url + '?after=' + last)
       if (current === version) {
-        rows.value = events
+        rows.value = rows.value.concat(events)
         error.value = ''
-        if (selected.value && !events.some((e) => e.id === selected.value?.id))
-          selected.value = null
       }
     } catch (cause) {
       if (current === version) error.value = messageOf(cause)

@@ -1,0 +1,496 @@
+{
+  "origin": "https://123.56.205.2",
+  "implementation": "afc358a869cc25ed8166f12fab6f9211eadbb177",
+  "image_digest": "sha256:d34a1bfdf3288be8ca516504313cc43593376f05dcadba91ad670b786798bc28",
+  "previous_image": "echosim-mf:9a00a7b3869c",
+  "before_backup": {
+    "filename": "before-afc358a869cc-20261207-104221.sqlite",
+    "sha256": "bbc46ae15a42bd34b2c56811ed6a519b1398bf09a3fd44aae39537769fb2a9bb",
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "bytes": 11169792
+  },
+  "after_backup": {
+    "filename": "after-afc358a869cc-20261207-105504.sqlite",
+    "sha256": "88a8d09688553912e80243c62b87b32967c495afd5e8424e46d8e759f3150bc4",
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "bytes": 24252416
+  },
+  "after_restore": {
+    "sha256": "2d3559e4d215c9151898c27b50d54a24a471919a20e46c88311857ed6825fb92",
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "bytes": 24252416
+  },
+  "project": "004141f982c74767a48b2cd74fa32431",
+  "run": "e82ee46820c946708e9359b735c62d08",
+  "actual_case": {
+    "graph": {
+      "id": "5ebc251c20154f88a3c20d079a6db270",
+      "nodes": 312,
+      "edges": 340,
+      "pages": 25,
+      "chunks": 53,
+      "batches": 27
+    },
+    "snapshot": "98a4ec22dd54400e98926e6d16edada4",
+    "simulation": {
+      "run": "e82ee46820c946708e9359b735c62d08",
+      "environment": "98a4ec22dd54400e98926e6d16edada4",
+      "mode": "full",
+      "positions": 320,
+      "platform_round_groups": 80,
+      "participating_roles": 50,
+      "memory_links": 780,
+      "replies": 228,
+      "maximum_parent_depth": 8,
+      "last_ordinal": 320,
+      "events_sha256": "6eef1a32ca99842b3799998c749c68c8723b103b782031b35d8de3e947472a08"
+    },
+    "checkpoints": [
+      {
+        "status_before": "failed",
+        "position": 206,
+        "prefix_sha256": "5f7b46e2a40e5ed36da6f9b2fff338cd8c3cfc17b23cae63d8e21dc2a479fdbb",
+        "error": "模型引用了本次运行或本平台之外的发言。",
+        "http": 202,
+        "request_id": "17b9b1f53110499eb0463b00448f3e98",
+        "same_run": true,
+        "verified_after_completion": true
+      },
+      {
+        "status_before": "failed",
+        "position": 267,
+        "prefix_sha256": "8702d96fe2635431ca11f92965a196e590354bee4a090839811dd0a6d76dd491",
+        "error": "模型返回的角色、平台或动作无效。",
+        "http": 202,
+        "request_id": "c1a123d7c2bf427695e60697087a4b1c",
+        "same_run": true,
+        "verified_after_completion": true
+      },
+      {
+        "status_before": "failed",
+        "position": 272,
+        "prefix_sha256": "ef5108ad0116bf6fc39f9bf72b3559114779ce09a2ff68a8297116c0773671fb",
+        "error": "模型返回的角色、平台或动作无效。",
+        "http": 202,
+        "request_id": "35dae3d35b8c478f8e7c5e47a0de21a2",
+        "same_run": true,
+        "verified_after_completion": true
+      }
+    ],
+    "actions": {
+      "post": 47,
+      "comment": 84,
+      "thread": 45,
+      "reply": 115,
+      "repost": 29
+    },
+    "report": {
+      "id": "4827940f1dfc49bd827118c77c24f424",
+      "sections": [
+        {
+          "title": "舆情趋势",
+          "supported": true,
+          "references": 7,
+          "event_ordinals": [
+            1,
+            5,
+            23,
+            19
+          ]
+        },
+        {
+          "title": "群体分歧",
+          "supported": true,
+          "references": 16,
+          "event_ordinals": [
+            1,
+            46,
+            173,
+            256,
+            320,
+            19,
+            87,
+            110,
+            60,
+            124,
+            5,
+            211,
+            106,
+            128,
+            278
+          ]
+        },
+        {
+          "title": "后续观察",
+          "supported": true,
+          "references": 11,
+          "event_ordinals": [
+            83,
+            87,
+            124,
+            128,
+            237,
+            297
+          ]
+        }
+      ]
+    },
+    "dialogue": {
+      "survey": [
+        {
+          "status": "answered",
+          "references": 4
+        },
+        {
+          "status": "answered",
+          "references": 4
+        }
+      ],
+      "interview": [
+        {
+          "status": "answered",
+          "references": 4
+        }
+      ],
+      "report": [
+        {
+          "status": "answered",
+          "references": 8
+        }
+      ]
+    },
+    "model_calls": [
+      {
+        "model": "deepseek-flash",
+        "purpose": "cast",
+        "result": "success",
+        "calls": 6,
+        "tokens": 22116,
+        "elapsed_ms": 28603,
+        "provider_ids": 6
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "decision",
+        "result": "success",
+        "calls": 323,
+        "tokens": 671742,
+        "elapsed_ms": 442401,
+        "provider_ids": 323
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "dialogue.report",
+        "result": "success",
+        "calls": 1,
+        "tokens": 6902,
+        "elapsed_ms": 2947,
+        "provider_ids": 1
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "dialogue.role",
+        "result": "success",
+        "calls": 3,
+        "tokens": 11600,
+        "elapsed_ms": 5109,
+        "provider_ids": 3
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "graph",
+        "result": "success",
+        "calls": 27,
+        "tokens": 39229,
+        "elapsed_ms": 68049,
+        "provider_ids": 27
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "report.groups",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5972,
+        "elapsed_ms": 2204,
+        "provider_ids": 1
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "report.outlook",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5968,
+        "elapsed_ms": 2225,
+        "provider_ids": 1
+      },
+      {
+        "model": "deepseek-flash",
+        "purpose": "report.trends",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5960,
+        "elapsed_ms": 2035,
+        "provider_ids": 1
+      }
+    ],
+    "total_tokens": 769489,
+    "total_calls": 363
+  },
+  "preloaded_template_accounting": {
+    "selected_artifacts_and_run": [
+      {
+        "purpose": "cast",
+        "result": "success",
+        "calls": 6,
+        "tokens": 22418,
+        "provider_ids": 6
+      },
+      {
+        "purpose": "graph",
+        "result": "success",
+        "calls": 27,
+        "tokens": 40051,
+        "provider_ids": 27
+      },
+      {
+        "purpose": "report.groups",
+        "result": "success",
+        "calls": 1,
+        "tokens": 6007,
+        "provider_ids": 1
+      },
+      {
+        "purpose": "report.outlook",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5938,
+        "provider_ids": 1
+      },
+      {
+        "purpose": "report.trends",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5847,
+        "provider_ids": 1
+      },
+      {
+        "purpose": "decision",
+        "result": "model_invalid_json",
+        "calls": 2,
+        "tokens": 0,
+        "provider_ids": 0
+      },
+      {
+        "purpose": "decision",
+        "result": "success",
+        "calls": 320,
+        "tokens": 639991,
+        "provider_ids": 320
+      }
+    ],
+    "source_project_including_attempts_and_interviews": [
+      {
+        "purpose": "cast",
+        "result": "success",
+        "calls": 6,
+        "tokens": 22418
+      },
+      {
+        "purpose": "decision",
+        "result": "model_invalid_json",
+        "calls": 2,
+        "tokens": 0
+      },
+      {
+        "purpose": "decision",
+        "result": "success",
+        "calls": 320,
+        "tokens": 639991
+      },
+      {
+        "purpose": "dialogue.report",
+        "result": "success",
+        "calls": 1,
+        "tokens": 6912
+      },
+      {
+        "purpose": "dialogue.role",
+        "result": "success",
+        "calls": 3,
+        "tokens": 11316
+      },
+      {
+        "purpose": "graph",
+        "result": "model_invalid_json",
+        "calls": 1,
+        "tokens": 0
+      },
+      {
+        "purpose": "graph",
+        "result": "success",
+        "calls": 38,
+        "tokens": 56168
+      },
+      {
+        "purpose": "report.groups",
+        "result": "success",
+        "calls": 1,
+        "tokens": 6007
+      },
+      {
+        "purpose": "report.outlook",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5938
+      },
+      {
+        "purpose": "report.trends",
+        "result": "success",
+        "calls": 1,
+        "tokens": 5847
+      }
+    ],
+    "successful_calls": 356,
+    "recorded_tokens": 720252,
+    "all_recorded_calls": 358
+  },
+  "public_readbacks": {
+    "legacy": {
+      "project": "5d57c602ea75453bb8f41800f285d14b",
+      "run": "cf0ca765f2844d189d4c3ebdc808d78a",
+      "document": "4f1d7fd7e9bd44e5836cf9ec8b3d142f",
+      "pdf_sha256": "96b600dde44afaf041ed2d9f9265843517e069b104c603080664934c2f63e877",
+      "physical_page_7_sha256": "aba576fca91e87cd9640d15aa9197c7045c042b51dc57ae5275060433e5876c5",
+      "snapshot": "5b1c8c36aa8243649932df18fa71c284",
+      "event_count": 16,
+      "events_sha256": "c6eb1b4454f30e17365a21617564b06740caa27752990763b93ff1581c474d54",
+      "report": "b568d2b74c58436c8d37aca73cf4a7a2",
+      "report_sha256": "5dcabaf0991c790ddbb99e3ab5fee51a7087bc5851e993c5a5bf416d79d474db",
+      "report_trace_sha256": "f45cf99e70b2427633fd57ca5fa0fcee4b7366bbfa7903db59c346553486e878",
+      "dialogue_sha256": "783d7502fdce3170e036e82fe2ee4a5a3b5040bb12c68fb593f0aaf6e1e23e1a",
+      "cited_section": "舆情趋势",
+      "cited_page": 7,
+      "cited_page_sha256": "aba576fca91e87cd9640d15aa9197c7045c042b51dc57ae5275060433e5876c5",
+      "cited_chunk_sha256": "2f4cf499bf111523bfe62375d40ba6a9a675d951f046d25ab57054f232401620",
+      "cited_event": "cf0ca765f2844d189d4c3ebdc808d78a-01",
+      "cited_event_sha256": "7d31e3554b12a35faa0e5a65cdc51d8cc33bf2706d70477626844d6d27409f10"
+    },
+    "enhanced": {
+      "project": "004141f982c74767a48b2cd74fa32431",
+      "run": "e82ee46820c946708e9359b735c62d08",
+      "document": "75cc169728da4b33a275938ef230bcf4",
+      "pdf_sha256": "96b600dde44afaf041ed2d9f9265843517e069b104c603080664934c2f63e877",
+      "physical_page_7_sha256": "40fbf2cb5e69f204789ac531c57395f3699280a60789ad42b3e45af43e2c5340",
+      "snapshot": "98a4ec22dd54400e98926e6d16edada4",
+      "event_count": 320,
+      "events_sha256": "6eef1a32ca99842b3799998c749c68c8723b103b782031b35d8de3e947472a08",
+      "report": "4827940f1dfc49bd827118c77c24f424",
+      "report_sha256": "bd0cf39f20778c05ee395a3a270a5a825d32224a12254dcce00a587500fb9465",
+      "report_trace_sha256": "379f4944f6baf744cce2b353b66024d5ae019fa8c949e098d7d1028b86559a2a",
+      "dialogue_sha256": "baff498b72b2659885814e2e64af82409a3ea5a8fc7d8f718d5a712dee8fc769",
+      "cited_section": "舆情趋势",
+      "cited_page": 7,
+      "cited_page_sha256": "40fbf2cb5e69f204789ac531c57395f3699280a60789ad42b3e45af43e2c5340",
+      "cited_chunk_sha256": "f0332b64551e49d2347b5b158eefd7dc29d18ad90ab95f23965a75c61adb6c6f",
+      "cited_event": "e82ee46820c946708e9359b735c62d08-01",
+      "cited_event_sha256": "9fe9cee9c499724bb1ce323308098f01104d40179c2b13aa97d08d1c1bafa1cf"
+    }
+  },
+  "isolated_restore_matches": true,
+  "live_read_after_restore_matches": true,
+  "button_login": {
+    "browser": "158.0.8127.108",
+    "roles_share_project": true,
+    "cross_visitor_pdf": 404,
+    "full_and_quick_previews": true,
+    "pdf_bytes": 458727,
+    "pdf_sha256": "b05fefa6f930b08a9921dfb1f189dbab2906faedb23529593777d88fb9f6d600",
+    "model_calls_in_two_projects": [
+      0,
+      0
+    ]
+  },
+  "report_pdf": {
+    "version": "4827940f1dfc49bd827118c77c24f424",
+    "pages": 7,
+    "links": 69,
+    "destinations": 26,
+    "verified_aliases": 26,
+    "bytes": 497149,
+    "sha256": "2f2652218ef541e35dbcf339d9e7bbb6578f68455fdb6dd634637c71dbdc1fe1"
+  },
+  "benchmark": {
+    "before": {
+      "clients": 20,
+      "duration_seconds": 60,
+      "requests": 7719,
+      "successful": 7719,
+      "errors": {},
+      "error_percent": 0.0,
+      "success_per_second": 128.46,
+      "p50_ms": 153.52,
+      "p95_ms": 241.83
+    },
+    "after": {
+      "clients": 20,
+      "duration_seconds": 60,
+      "requests": 7142,
+      "successful": 7142,
+      "errors": {},
+      "error_percent": 0.0,
+      "success_per_second": 118.81,
+      "p50_ms": 160.7,
+      "p95_ms": 275.46
+    },
+    "during_report_and_export": {
+      "clients": 20,
+      "duration_seconds": 60,
+      "requests": 5946,
+      "successful": 5946,
+      "errors": {},
+      "error_percent": 0.0,
+      "success_per_second": 98.84,
+      "p50_ms": 185.91,
+      "p95_ms": 355.38
+    },
+    "cloud": {
+      "clients": 20,
+      "duration_seconds": 60,
+      "requests": 7045,
+      "successful": 7045,
+      "errors": {},
+      "error_percent": 0.0,
+      "success_per_second": 117.13,
+      "p50_ms": 163.33,
+      "p95_ms": 274.15
+    },
+    "scope_before": {
+      "model_calls": 23,
+      "events": 16
+    },
+    "scope_after": {
+      "model_calls": 23,
+      "events": 16
+    }
+  },
+  "handoff": {
+    "expand-evidence-graph-and-simulation": {
+      "spec": "216c2f7",
+      "acceptance": "a7a7bb2",
+      "archive": "5e595a2"
+    },
+    "export-grounded-report-pdf": {
+      "spec": "b6dba43",
+      "acceptance": "1e46d58",
+      "archive": "d2b6b34"
+    },
+    "add-demo-login": {
+      "spec": "1385e8b",
+      "acceptance": "eaed222",
+      "archive": "398f2d4"
+    }
+  }
+}

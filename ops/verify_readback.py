@@ -77,10 +77,14 @@ def readback(base_url, project, run, username, password):
 
         replay = api(run_path + "/replay")
         events = replay["events"]
+        env = replay["environment"]
+        steps = env["rounds"] * len(env["platforms"]) * env.get("steps_per_platform", 2)
         require(
             replay["run"]["status"] == "completed"
-            and len({e["id"] for e in events}) == len(events) == 16,
-            "默认四轮运行应含 16 个唯一事件",
+            and replay["run"]["total_steps"] == replay["run"]["completed_steps"] == steps
+            and len({e["id"] for e in events}) == steps
+            and [e["ordinal"] for e in events] == list(range(1, steps + 1)),
+            "运行的事件和检查点须与保存快照中的总位置一致",
         )
         report = api(run_path + "/report")
         require(

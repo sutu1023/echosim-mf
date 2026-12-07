@@ -68,6 +68,7 @@ class ChatModel:
             raise ModelFailure(
                 "model_unavailable", "模型服务未能完成请求，请检查服务配置并重试。"
             ) from exc
+        provider_id, tokens = "", 0
         try:
             envelope = response.json()
             choice = envelope["choices"][0]
@@ -93,7 +94,7 @@ class ChatModel:
             )
         except (IndexError, KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ModelFailure(
-                "model_invalid_json", "模型返回了不可解析的结构，请重试。"
+                "model_invalid_json", "模型返回了不可解析的结构，请重试。", provider_id, tokens
             ) from exc
 
 
@@ -150,3 +151,15 @@ def ask(
             tokens=tokens,
             call_id=call_id,
         )
+
+
+def ask_json(path, model, project, purpose, instruction, payload, request_id, **options):
+    for attempt in range(3):
+        prompt = instruction
+        if attempt:
+            prompt += " 上次结果无法解析。请精简文字，转义字符串中的引号，只输出完整闭合的 JSON。"
+        try:
+            return ask(path, model, project, purpose, prompt, payload, request_id, **options)
+        except ModelFailure as failure:
+            if attempt == 2 or failure.code not in {"model_invalid_json", "model_output_limit"}:
+                raise

@@ -133,7 +133,7 @@ async def retrieve(scope, request_id, query):
                 )
                 operation = "tools/call"
                 output = {}
-                arguments = {"search_evidence": {"query": query}, "read_run_events": {}}
+                arguments = {"search_evidence": {"query": query}, "read_run_events": {"sample": True}}
                 for tool in SKILL["required_tools"]:
                     args = arguments[tool]
                     started = time.monotonic()

@@ -43,6 +43,18 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def issue_session(conn, user_id):
+    token = secrets.token_urlsafe(32)
+    now = int(time.time())
+    conn.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
+    conn.execute("INSERT INTO sessions VALUES (?,?,?)", (token_hash(token), user_id, now + SESSION_LIFETIME))
+    return token
+
+
+def set_session(request, response, token):
+    response.set_cookie(COOKIE, token, max_age=SESSION_LIFETIME, httponly=True, secure=secure_cookie(request), samesite="strict")
+
+
 def authenticate(path: Path, username: str, password: str):
     with connect(path) as conn:
         row = conn.execute("SELECT * FROM users WHERE username=?", (username.strip(),)).fetchone()
@@ -51,10 +63,7 @@ def authenticate(path: Path, username: str, password: str):
         matches = hmac.compare_digest(stored, password_hash(password, salt))
         if not row or not matches:
             return None
-        token = secrets.token_urlsafe(32)
-        now = int(time.time())
-        conn.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
-        conn.execute("INSERT INTO sessions VALUES (?,?,?)", (token_hash(token), row["id"], now + SESSION_LIFETIME))
+        token = issue_session(conn, row["id"])
     return token, {key: row[key] for key in ("id", "username", "display_name", "role")}
 
 
@@ -69,22 +78,24 @@ def user_for(request: Request, operation: str = "session.read", project_id: str 
     token = request.cookies.get(COOKIE, "")
     with connect(request.app.state.db_path) as conn:
         row = conn.execute(
-            """SELECT u.id, u.username, u.display_name, u.role FROM users u
-               JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?""",
+            """SELECT u.id,u.username,u.display_name,u.role,d.project_id AS demo_project_id,d.run_id AS demo_run_id
+               FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN demo_visitors d ON d.analyst_id=u.id OR d.reviewer_id=u.id
+               WHERE s.token_hash=? AND s.expires_at>?""",
             (token_hash(token), int(time.time())),
         ).fetchone()
     if not row:
         audit(request, operation, "unauthenticated", project_id=project_id)
         raise error(401, "unauthenticated", "请先登录。")
-    return dict(row)
+    return {k: v for k, v in dict(row).items() if v is not None}
 
 
 def project_for(request: Request, project_id: str, operation: str, *, write: bool = False):
     user = user_for(request, operation, project_id)
     with connect(request.app.state.db_path) as conn:
         row = conn.execute(
-            """SELECT p.id, p.name, p.created_at, m.role FROM projects p JOIN members m ON m.project_id=p.id
-               WHERE p.id=? AND m.user_id=?""", (project_id, user["id"]),
+            """SELECT p.id,p.name,p.created_at,m.role,d.run_id AS demo_run_id FROM projects p JOIN members m ON m.project_id=p.id
+               LEFT JOIN demo_visitors d ON d.project_id=p.id WHERE p.id=? AND m.user_id=?
+               AND COALESCE(d.project_id,'')=?""", (project_id, user["id"], user.get("demo_project_id","")),
         ).fetchone()
     if not row:
         audit(request, operation, "not_found", user_id=user["id"], project_id=project_id)
@@ -92,7 +103,7 @@ def project_for(request: Request, project_id: str, operation: str, *, write: boo
     if write and row["role"] != "analyst":
         audit(request, operation, "forbidden", user_id=user["id"], project_id=project_id)
         raise error(403, "read_only", "复核员仅有读取权限。")
-    return user, dict(row)
+    return user, {k:v for k,v in dict(row).items() if v is not None}
 
 
 def secure_cookie(request: Request) -> bool:

@@ -38,6 +38,10 @@ uv run --frozen --python 3.12 uvicorn --app-dir backend echosim.app:app --port 8
 
 ## 账号与项目
 
+登录页的「以分析员体验」和「以复核员体验」都可一键打开已完成的武大案例。首次进入会在本地数据库创建该浏览器专属的项目与两种身份，退出后再选另一身份仍可查看同一份历史。两种身份都可查看 40 轮传播过程、材料及研判报告，并下载 PDF。体验分析员还可在自己的项目选择快速或完整环境启动新运行，每个体验项目可同时排队或执行一场。
+
+预置案例由 EchoSim 使用真实模型完成，回放和导出只读本地数据。快速环境从这次运行的原画像中按六类各取一人，启动新的快速或完整推演需配置服务端模型。模板清单保留原始材料指纹、模型、来源运行标识和分阶段实现提交。[案例来源与采集记录](fixtures/README.md)
+
 首次启动后在管理员终端按提示输入至少 10 个字符的口令。密码不会成为命令参数。为第二个独立项目重复创建一个不同的分析员账号。
 
 ```sh
@@ -59,12 +63,18 @@ docker compose exec app python -m echosim.manage create-user --username reviewer
 
 图谱与后续智能体使用兼容 Chat Completions 的服务端设置 `LLM_BASE_URL`、`LLM_MODEL_NAME`、`LLM_API_KEY`，可选超时 `LLM_TIMEOUT_SECONDS`。将其放入仅服务端可读的部署环境或私有 env 文件。模型不可用时可继续阅读既有材料与已发布版本。项目页「图谱构建」会真实调用模型，节点和关系均可点击回查原文。
 
-## 运行与 worker
+## 图谱与双平台运行
+
+材料图谱按入库顺序分批处理全部片段，构建页可查看进度、按类型或名称定位实体，从相邻关系打开实际来源。环境页默认选择完整配置，生成六类共 50 名合成角色。每个平台各 40 轮，每平台每轮 4 个决策，共 320 次模型决策。快速配置使用 6 名角色、各 2 轮，每轮每平台 2 次决策，共 8 次。启动前可在环境选项和运行页核对预计规模。
+
+通过现有环境入口提交 `{"profile":"full"}` 或 `{"profile":"quick"}` 即可选择新配置。原轮数请求及已保存快照沿用其既有配置。运行页的逐轮传播图叠加在该版本的材料图上，点击传播连线可回看发言与父帖。已提交的事件、顺序与角色记忆在恢复后可继续回放。
 
 `make up` 启动同一镜像的 app 和 worker，容器共享 SQLite 持久卷。模型环境变量须同时注入两个服务。开发模式下另开终端用 `PYTHONPATH=backend uv run --frozen python -m echosim.worker` 消费同一 `ECHOSIM_DB_PATH`。启动推演后 HTTP 返回 202，短帖转发与论坛回复可以点开各自平台的关联原帖。
 
 
 ## 报告与访谈
+
+分析员与项目复核员都可在已发布的报告详情选择「导出 PDF」。文件保留当前显示的版本，点击正文引用可离线跳到材料原文或对应的模拟发言。镜像内已安装 Pango 和 Noto CJK 字体。本地 Debian/Ubuntu 安装 `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk`；macOS 使用 `brew install pango font-noto-sans-cjk-sc`，开发进程启动前执行 `export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"`。
 
 完成推演后，在「研判报告」选择同一运行并生成。每一节提供 PDF 原页与模拟发言的回查入口。「查看技能与 MCP 调用记录」列出实际工具调用。选择「深度互动」可向报告提问，或对已参演的一个或多个角色发问。多人调查按角色保存各自的回答、依据与失败原因。
 
@@ -85,7 +95,7 @@ docker compose exec -T app python -m echosim.backup restore --source /var/lib/ec
 ECHOSIM_DB_PATH=/私有目录/restored.sqlite3 PYTHONPATH=backend uv run --frozen python -m uvicorn echosim.app:app --host 127.0.0.1 --port 8098 --no-access-log
 ```
 
-使用同一获授权账号分别读取在线服务和恢复服务。下列命令会提示输入口令，并核对原 PDF、物理第 7 页、16 个事件、报告引用、MCP 记录及三类对话。将 `PROJECT_ID` 和 `RUN_ID` 替换为目标项目及其已完成的四轮运行。
+使用同一获授权账号分别读取在线服务和恢复服务。下列命令会提示输入口令，并核对原 PDF、物理第 7 页、快照规定的唯一事件、报告引用、MCP 记录及三类对话。将 `PROJECT_ID` 和 `RUN_ID` 替换为目标项目及其已完成的运行。
 
 ```sh
 python3 ops/verify_readback.py --base-url "$ECHOSIM_ORIGIN" --project "$PROJECT_ID" --run "$RUN_ID" --username reviewer > live.json

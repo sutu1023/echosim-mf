@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Request
+import json
+from urllib.parse import quote
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 from .access import audit, error, project_for
@@ -22,6 +24,7 @@ from .runs import get_run
 from .simulation import read_events
 from .evidence import search
 from .statement import linked_statement, mentioned
+from .report_pdf import render_pdf, report_html
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}")
 SECTIONS = [(item["id"], item["title"]) for item in SKILL["sections"]]
@@ -56,11 +59,15 @@ def report_view(path, project, run):
         if row:
             result["progress"] = {**dict(row), "total": len(SECTIONS)}
         result["trace"] = trace(path, project, run, attempt["request_id"])
-    if result["content"] and not result["content"].get("citation_schema"):
-        restore_legacy_citations(
-            path, project, run, result["content"], result["version_id"]
-        )
+    if result["content"]:
+        readable_content(path, project, run, result["version_id"], result["content"])
     return result
+
+
+def readable_content(path, project, run, version, content):
+    if not content.get("citation_schema"):
+        restore_legacy_citations(path, project, run, content, version)
+    return content
 
 
 def restore_legacy_citations(path, project, run, content, version):
@@ -241,6 +248,28 @@ def read_report(request: Request, project_id: str, run_id: str):
     path = request.app.state.db_path
     get_run(path, project_id, run_id)
     return report_view(path, project_id, run_id)
+
+
+@router.get("/runs/{run_id}/report/versions/{version_id}/pdf")
+def download_pdf(request: Request, project_id: str, run_id: str, version_id: str):
+    user, _ = project_for(request, project_id, "report.download")
+    path = request.app.state.db_path
+    run = get_run(path, project_id, run_id)
+    with connect(path) as conn:
+        row = conn.execute(
+            """SELECT content,created_at FROM artifacts WHERE project_id=? AND scope=? AND id=?
+               AND kind='report' AND status='complete'""", (project_id, run_id, version_id),
+        ).fetchone()
+    if not row:
+        raise error(404, "report_not_found", "找不到本次运行的已发布报告版本。")
+    content = readable_content(path, project_id, run_id, version_id, json.loads(row["content"]))
+    env = snapshot(path, project_id, run["environment_id"])
+    rendered = render_pdf(report_html(path, project_id, run_id, version_id, row["created_at"], content, env))
+    filename = f"EchoSim-舆情研判-{version_id[:12]}.pdf"
+    audit(request, "report.download", "success", user_id=user["id"], project_id=project_id)
+    return Response(rendered, media_type="application/pdf", headers={
+        "Content-Disposition": f"attachment; filename=\"EchoSim-report-{version_id[:12]}.pdf\"; filename*=UTF-8''" + quote(filename, safe=""),
+    })
 
 
 @router.post("/runs/{run_id}/report")

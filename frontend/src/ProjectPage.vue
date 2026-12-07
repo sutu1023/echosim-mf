@@ -7,9 +7,9 @@ import AnalysisPanel from './AnalysisPanel.vue'
 import { ref, watch } from 'vue'
 import { api, messageOf, roleName, type Project } from './api'
 
-const props = defineProps<{ project: Project }>()
+const props = defineProps<{ project: Project; initialRun?: string }>()
 const emit = defineEmits<{ changed: [project: Project] }>()
-const active = ref('evidence')
+const active = ref(props.initialRun ? 'run' : 'evidence')
 const steps = [
   { id: 'evidence', label: '材料来源' },
   { id: 'graph', label: '图谱构建' },
@@ -99,7 +99,9 @@ async function share() {
       </div>
       <div v-if="project.role === 'analyst'" class="actions">
         <button @click="toggleNameEditor">修改名称</button>
-        <button @click="toggleSharing">授权复核员</button>
+        <button v-if="!project.demo_run_id" @click="toggleSharing">
+          授权复核员
+        </button>
       </div>
     </header>
     <form v-if="editing" class="inline-form" @submit.prevent="saveName">
@@ -141,7 +143,12 @@ async function share() {
       :project="project"
     />
     <CastPanel v-if="active === 'cast'" :key="project.id" :project="project" />
-    <RunPanel v-if="active === 'run'" :key="project.id" :project="project" />
+    <RunPanel
+      v-if="active === 'run'"
+      :key="project.id"
+      :project="project"
+      :initial-run="initialRun"
+    />
     <AnalysisPanel
       @open-dialogue="active = 'dialogue'"
       v-if="active === 'analysis' || active === 'dialogue'"

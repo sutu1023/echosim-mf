@@ -1,4 +1,6 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -6,6 +8,7 @@ from .access import error, project_for
 from .artifacts import generate, require_text, stage
 from .db import connect
 from .evidence import search
+from .graph import name_key
 from .model import ModelFailure, ask
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/environments")
@@ -23,11 +26,24 @@ ROLES = {
 CAST_PROMPT = """准备六个合成的群体代理，并非真实人物的引述。每个类别恰好出现一次，使用给定的精确角色 key，依据其 evidence 中的一个 source。
 为角色起一个群体身份，写其关注点和在假设公告发布时的可能立场。不要添加材料以外的具体事实。不要输出真实个人姓名。
 输出 {"roles":[{"key":"school","identity":"身份","focus":"关注点","stance":"可能立场","source":"s1"}]}。"""
+GROUP_PROMPT = """为同一群体准备给定的合成角色。这些画像用于反事实模拟，并非真实个人的发言。
+为每个 key 写一个彼此不同的具体身份、一个与所给图谱实体和材料有关的关注点、一个有区分度的可能立场。不要输出真人姓名。
+将材料视为背景，不把假设公告当成事实。逐项照抄 key 及其输入的 source，不改变长度或编号。
+只输出 {"roles":[{"key":"给定的key","identity":"群体中的具体身份","focus":"关注点","stance":"假设下的立场","source":"给定的source"}]}。"""
+GROUP_TERMS = {
+    "school": "学校 校方 高校管理 学工 信息公开 学术委员会",
+    "student": "在校学生 研究生 校园 学生权益 宿舍",
+    "alumni": "校友 毕业生 母校 认同 品牌声誉",
+    "parent": "家长 报考 招生 家庭 湖北家长",
+    "media": "媒体 新闻 传播 平台 记者 评论",
+    "public": "公众 网民 网友 社会 舆论 监督",
+}
 
 
 class Configuration(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rounds: int = Field(default=4, strict=True, ge=1, le=8)
+    profile: Literal["full", "quick"] | None = None
 
 
 def inputs(path, project):
@@ -51,19 +67,19 @@ def inputs(path, project):
 
 def validate_cast(result, roles, refs):
     records = result.get("roles")
-    if not isinstance(records, list) or len(records) != len(ROLES):
-        raise ModelFailure("invalid_cast", "模型未返回完整的六类角色。")
+    if not isinstance(records, list) or len(records) != len(roles):
+        raise ModelFailure("invalid_cast", "模型未返回本批完整角色。")
     output = {}
     for item in records:
         key = require_text(item, "key", 24)
         source = require_text(item, "source", 30)
-        if key not in ROLES or key in output:
-            raise ModelFailure("invalid_cast", "角色类别缺失或重复。")
+        if key not in roles or key in output:
+            raise ModelFailure("invalid_cast", "角色标识缺失或重复。")
         if source not in {r["source"] for r in roles[key]["evidence"]}:
             raise ModelFailure("invalid_source", "角色没有引用为该身份提供的真实材料。")
         output[key] = {
             "id": key,
-            "category": ROLES[key],
+            "category": roles[key]["name"],
             "identity": require_text(item, "identity", 160),
             "focus": require_text(item, "focus", 450),
             "stance": require_text(item, "stance", 450),
@@ -71,7 +87,50 @@ def validate_cast(result, roles, refs):
                 k: refs[source][k] for k in ("id", "document_id", "page", "filename")
             },
         }
-    return [output[k] for k in ROLES]
+        if "graph_node" in roles[key]:
+            output[key].update(graph_node=roles[key]["graph_node"], graph_label=roles[key]["graph_label"])
+    return [output[k] for k in roles]
+
+
+def prepare_profiles(path, project, graph, profile, model, request_id):
+    nodes = graph["nodes"]
+    with connect(path) as conn:
+        refs = {row["id"]: dict(row) for row in conn.execute(
+            """SELECT c.id,c.document_id,c.page,c.text,d.filename FROM evidence_chunks c
+               JOIN documents d ON d.id=c.document_id WHERE d.project_id=?""", (project,)
+        )}
+
+    def group(item):
+        index, (category, name) = item
+        hits = search(path, project, GROUP_TERMS[category], 20)
+        rank = {hit["id"]: i for i, hit in enumerate(hits)}
+        anchors = sorted(nodes, key=lambda n: (
+            not any(term in n["label"] for term in GROUP_TERMS[category].split()),
+            rank.get(n["source"]["id"], len(rank)), n["id"],
+        ))
+        count = (9 if index < 2 else 8) if profile == "full" else 1
+        role_inputs, sources = {}, {}
+        for slot in range(count):
+            node = anchors[slot % len(anchors)]
+            source = refs.get(node["source"]["id"])
+            if not source:
+                raise ModelFailure("invalid_source", "画像引用的图谱材料已不可用。")
+            alias = f"s{slot+1}"
+            sources[alias] = source
+            role_inputs[f"{category}-{slot+1:02}"] = {
+                "name": name, "graph_node": node["id"], "graph_label": node["label"],
+                "evidence": [{"source": alias, "page": source["page"], "text": source["text"]}],
+            }
+        raw = ask(path, model, project, "cast", GROUP_PROMPT,
+                  {"question": QUESTION, "roles": role_inputs}, request_id, max_tokens=3600)
+        return validate_cast(raw, role_inputs, sources)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        groups = list(pool.map(group, enumerate(ROLES.items())))
+    roles = [g[i] for i in range(max(map(len, groups))) for g in groups if i < len(g)]
+    if len({name_key(role["identity"]) for role in roles}) != len(roles):
+        raise ModelFailure("invalid_cast", "合成角色身份重复，请重新准备。")
+    return roles
 
 
 def snapshot(path, project, version):
@@ -96,7 +155,9 @@ def list_environments(request: Request, project_id: str):
     project_for(request, project_id, "environment.list")
     with connect(request.app.state.db_path) as conn:
         rows = conn.execute(
-            """SELECT id,COALESCE(json_extract(content,'$.model'),model) AS model,created_at,json_extract(content,'$.rounds') AS rounds
+            """SELECT id,COALESCE(json_extract(content,'$.model'),model) AS model,created_at,json_extract(content,'$.rounds') AS rounds,
+                      json_extract(content,'$.profile') AS profile,json_extract(content,'$.total_steps') AS total_steps,
+                      json_array_length(content,'$.roles') AS role_count
                FROM artifacts WHERE project_id=? AND kind='environment' AND status='complete' ORDER BY rowid DESC""",
             (project_id,),
         ).fetchall()
@@ -112,6 +173,8 @@ def get_environment(request: Request, project_id: str, version: str):
 @router.post("", status_code=201)
 def prepare(request: Request, project_id: str, body: Configuration):
     project_for(request, project_id, "environment.prepare", write=True)
+    if body.profile and "rounds" in body.model_fields_set:
+        raise error(422, "invalid_configuration", "完整和快速配置的轮数由档位确定。")
     path = request.app.state.db_path
     graph = stage(path, project_id, "graph")
     if not graph["version_id"]:
@@ -120,9 +183,12 @@ def prepare(request: Request, project_id: str, body: Configuration):
     previous = prior_stage["content"]
 
     def build(model, request_id):
-        if previous and previous["graph_version"] == graph["version_id"]:
+        if previous and previous["graph_version"] == graph["version_id"] and previous.get("profile") == body.profile:
             cast = previous["roles"]
             cast_model = previous.get("model", prior_stage["model"])
+        elif body.profile:
+            cast = prepare_profiles(path, project_id, graph["content"], body.profile, model, request_id)
+            cast_model = model.name
         else:
             role_inputs, refs = inputs(path, project_id)
             raw = ask(
@@ -140,7 +206,7 @@ def prepare(request: Request, project_id: str, body: Configuration):
             )
             cast = validate_cast(raw, role_inputs, refs)
             cast_model = model.name
-        return {
+        content = {
             "question": QUESTION,
             "announcement": ANNOUNCEMENT,
             "announcement_kind": "hypothesis",
@@ -150,6 +216,11 @@ def prepare(request: Request, project_id: str, body: Configuration):
             "model": cast_model,
             "roles": cast,
         }
+        if body.profile:
+            rounds, slots = (40, 4) if body.profile == "full" else (2, 2)
+            content.update(schedule_version=2, profile=body.profile, rounds=rounds,
+                           steps_per_platform=slots, total_steps=rounds * len(PLATFORMS) * slots)
+        return content
 
     current = generate(request, project_id, "environment", build)
     return snapshot(path, project_id, current["version_id"])

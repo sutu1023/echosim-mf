@@ -13,6 +13,7 @@ const creating = ref(false)
 const loading = ref(true)
 const busy = ref(false)
 const problem = ref('')
+const initialRun = ref('')
 let navigation = 0
 
 async function load() {
@@ -20,13 +21,17 @@ async function load() {
   problem.value = ''
   loading.value = true
   try {
-    const id = location.hash.match(/^#\/projects\/([a-zA-Z0-9_-]+)$/)?.[1]
+    const route = location.hash.match(
+      /^#\/projects\/([a-zA-Z0-9_-]+)(?:\/runs\/([a-zA-Z0-9_-]+))?$/,
+    )
+    const id = route?.[1]
     const [items, detail] = await Promise.all([
       api<Project[]>('/projects'),
       id ? api<Project>('/projects/' + id) : Promise.resolve(null),
     ])
     if (current !== navigation) return
     projects.value = items
+    initialRun.value = route?.[2] || ''
     selected.value = detail
     creating.value = false
   } catch (cause) {
@@ -109,6 +114,7 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
         <ProjectPage
           v-else-if="selected"
           :project="selected"
+          :initial-run="initialRun"
           @changed="renamed"
         />
         <template v-else>
@@ -118,7 +124,7 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
               <p>创建推演项目，或继续已有的分析。</p>
             </div>
             <button
-              v-if="user.role === 'analyst'"
+              v-if="user.role === 'analyst' && !user.demo_project_id"
               class="primary"
               @click="creating = !creating"
             >
@@ -163,10 +169,8 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
                   创建</small
                 >
               </div>
-              <span class="pill">{{ roleName(project.role) }}</span><span
-                class="open-arrow"
-                >↗</span
-              >
+              <span class="pill">{{ roleName(project.role) }}</span
+              ><span class="open-arrow">↗</span>
             </a>
           </section>
         </template>

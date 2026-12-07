@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS artifacts (
     content TEXT, error TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS artifacts_scope ON artifacts(project_id,kind,scope,status);
+CREATE TABLE IF NOT EXISTS graph_progress (
+    request_id TEXT PRIMARY KEY, completed INTEGER NOT NULL, total INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS model_calls (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), run_id TEXT,
     purpose TEXT NOT NULL, model TEXT NOT NULL, request_id TEXT NOT NULL, result TEXT NOT NULL,
@@ -92,6 +95,7 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),UNIQUE(run_id,ordinal)
 );
 CREATE INDEX IF NOT EXISTS events_channel ON events(run_id,platform,ordinal);
+CREATE INDEX IF NOT EXISTS events_actor ON events(run_id,role_id,ordinal);
 
 CREATE TABLE IF NOT EXISTS project_skills (
     project_id TEXT NOT NULL REFERENCES projects(id), skill_id TEXT NOT NULL, enabled INTEGER NOT NULL,
@@ -120,4 +124,11 @@ CREATE TABLE IF NOT EXISTS dialogue_answers (
     id TEXT PRIMARY KEY, dialogue_id TEXT NOT NULL REFERENCES dialogues(id), role_id TEXT, label TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('pending','answered','insufficient','failed')), text TEXT NOT NULL DEFAULT '',
     references_json TEXT NOT NULL DEFAULT '[]', error_code TEXT, trace_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS demo_visitors (
+    token_hash TEXT PRIMARY KEY,
+    project_id TEXT UNIQUE REFERENCES projects(id),
+    analyst_id TEXT UNIQUE REFERENCES users(id),
+    reviewer_id TEXT UNIQUE REFERENCES users(id),
+    run_id TEXT UNIQUE REFERENCES runs(id)
 );
