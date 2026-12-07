@@ -90,7 +90,7 @@ async function share() {
 </script>
 
 <template>
-  <article class="project-detail">
+  <article class="project-detail" :class="{ 'project-run': active === 'run' }">
     <a class="back" href="#/">← 所有项目</a>
     <header class="section-heading">
       <div>
