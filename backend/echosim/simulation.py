@@ -9,7 +9,7 @@ from uuid import uuid4
 from .artifacts import require_text
 from .db import connect
 from .environment import snapshot
-from .model import ModelFailure, ask_json
+from .model import ModelFailure, ask, ask_json
 from .observability import log_event
 
 ACTIONS = {"shortpost": ("post", "repost"), "forum": ("thread", "reply")}
@@ -254,7 +254,8 @@ def work_once(path, model, owner, lease_seconds=12):
     try:
         with keep_lease(path, run_id, owner, lease_seconds):
             data, actor, targets, visible, memory = decision_context(path, job)
-            result = ask_json(
+            decide = ask_json if "allowed_actions" in data else ask
+            result = decide(
                 path,
                 model,
                 job["project_id"],

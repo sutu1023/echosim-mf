@@ -68,6 +68,7 @@ class ChatModel:
             raise ModelFailure(
                 "model_unavailable", "模型服务未能完成请求，请检查服务配置并重试。"
             ) from exc
+        provider_id, tokens = "", 0
         try:
             envelope = response.json()
             choice = envelope["choices"][0]
@@ -93,7 +94,7 @@ class ChatModel:
             )
         except (IndexError, KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ModelFailure(
-                "model_invalid_json", "模型返回了不可解析的结构，请重试。"
+                "model_invalid_json", "模型返回了不可解析的结构，请重试。", provider_id, tokens
             ) from exc
 
 
