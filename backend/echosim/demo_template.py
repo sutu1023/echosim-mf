@@ -12,6 +12,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .evidence import FIXTURES, official_case, read_pdf, split_page, tokenize
+from .graph_summaries import sentence_parts
 from .simulation import PLATFORM_ACTIONS
 
 TEMPLATE = "wuhan-demo-v1.json.gz"
@@ -297,6 +298,8 @@ def validate(sample, source):
             summary = item["summary"]
             require(isinstance(summary, dict) and summary.get("method") in ("model", "extractive"))
             require(isinstance(summary.get("text"), str) and bool(summary["text"].strip()))
+            if "kind" in item:
+                require(1 <= len(sentence_parts(summary["text"])) <= 2)
             ids = summary.get("source_ids")
             allowed = {ref["id"] for ref in refs}
             require(isinstance(ids, list) and bool(ids) and all(isinstance(i, str) and i in allowed for i in ids))

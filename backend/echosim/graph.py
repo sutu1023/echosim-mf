@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from .access import error, project_for
 from .artifacts import generate, require_text, stage
 from .db import connect
-from .graph_summaries import add_historical_summaries
+from .graph_summaries import add_historical_summaries, sentence_parts
 from .model import ModelFailure, ask_json
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/graph")
@@ -43,18 +43,26 @@ def name_key(name):
 
 
 def validate_graph(data, source):
-    def supported_fact(item):
+    def supported_facts(item, *, entity):
         key = require_text(item, "source", 20)
         if key != "s1":
             raise ModelFailure("invalid_source", "模型给出的来源不属于本次读取的材料片段。")
         reference = {k: source[k] for k in ("id", "document_id", "page", "filename")}
         summary = item.get("summary")
         body = require_text(summary, "text", 240)
-        if not re.search(r"[\u3400-\u9fff]", body) or name_key(body.rstrip("。！？!?；;.")) == name_key(item["label"]):
-            raise ModelFailure("invalid_output", "图谱摘要需要说明材料中的具体事实。")
         if summary.get("source_ids") != [key]:
             raise ModelFailure("invalid_source", "图谱摘要的依据不属于所选实体或关系。")
-        return {"source": reference, "fact": body}
+        facts = []
+        parts = sentence_parts(body) if entity else [body]
+        for text in parts:
+            if not re.search(r"[\u3400-\u9fff]", text) or name_key(text.rstrip("。！？!?；;.")) == name_key(item["label"]):
+                continue
+            if not text.rstrip("”’」』）)").endswith(("。", "！", "？", "!", "?", "…", ".")):
+                text = text.rstrip("；;") + "。"
+            facts.append(text)
+        if not facts:
+            raise ModelFailure("invalid_output", "图谱摘要需要说明材料中的具体事实。")
+        return {"source": reference, "facts": facts}
 
     nodes, edges = data.get("nodes"), data.get("edges")
     if (
@@ -86,7 +94,7 @@ def validate_graph(data, source):
                 "label": require_text(item, "label", 60),
                 "kind": require_text(item, "kind", 60),
                 "aliases": aliases,
-                **supported_fact(item),
+                **supported_facts(item, entity=True),
             }
         )
     for item in edges:
@@ -98,7 +106,7 @@ def validate_graph(data, source):
                 "from": a,
                 "to": b,
                 "label": require_text(item, "label", 90),
-                **supported_fact(item),
+                **supported_facts(item, entity=False),
             }
         )
     return result_nodes, result_edges
@@ -130,13 +138,10 @@ def merge_batches(parts):
     def cite(merged, item):
         source = item["source"]
         merged["sources"][source["id"]] = source
-        facts = merged["facts"]
-        text = item["fact"]
-        if not text.endswith(("。", "！", "？", "!", "?", "…", "。”", "！”", "？”")):
-            text += "。"
-        # Keep the first two distinct facts in corpus order, with only their supporting sources.
-        if text in facts or len(facts) < 2:
-            facts.setdefault(text, {})[source["id"]] = None
+        if "leading_facts" in merged:
+            merged["leading_facts"].setdefault(source["id"], item["facts"][0])
+        for text in item["facts"]:
+            merged["facts"].setdefault(text, set()).add(source["id"])
 
     nodes, edges = {}, {}
     for batch_nodes, batch_edges in parts:
@@ -152,6 +157,7 @@ def merge_batches(parts):
                     "source": node["source"],
                     "sources": {},
                     "facts": {},
+                    "leading_facts": {},
                     "aliases": {},
                 },
             )
@@ -181,9 +187,12 @@ def merge_batches(parts):
     for item in [*nodes.values(), *edges.values()]:
         item["sources"] = list(item["sources"].values())
         facts = item.pop("facts")
-        supporting = {key for ids in facts.values() for key in ids}
+        # Give each source's lead sentence first consideration for an entity's two slots.
+        leads = item.pop("leading_facts", {}).values()
+        chosen = list(dict.fromkeys([*leads, *facts]))[:2]
+        supporting = {key for text in chosen for key in facts[text]}
         item["summary"] = {
-            "text": "".join(facts),
+            "text": "".join(chosen),
             "method": "model",
             "source_ids": [ref["id"] for ref in item["sources"] if ref["id"] in supporting],
         }

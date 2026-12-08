@@ -98,6 +98,12 @@ def test_grf_012_new_template_keeps_only_item_summary_sources():
     assert portable["edges"][0]["summary"] == body
     sample["graph"]["content"] = portable
     validate(sample, original())
+    node = portable["nodes"][0]
+    node["summary"] = {"text": "材料涉及高校声誉。材料讨论媒体议题。材料提供读者反馈。",
+                       "method": "model", "source_ids": [node["source"]["id"]]}
+    with pytest.raises(ValueError):
+        validate(sample, original())
+    del node["summary"]
     portable["edges"][0]["summary"]["source_ids"] = [graph["edges"][-1]["source"]["id"]]
     with pytest.raises(ValueError):
         validate(sample, original())

@@ -1,4 +1,4 @@
-"""Read a legacy graph with excerpts drawn only from its own cited material."""
+"""Sentence boundaries and source-scoped excerpts for graph summaries."""
 
 import re
 import unicodedata
@@ -6,9 +6,21 @@ from itertools import batched
 
 from .db import connect
 
+SENTENCE_END = re.compile(r'(?:[。！？!?；;]+|…{2,}|\.(?=[\s\u3400-\u9fff”’」』]|$))(?:[”’」』）)]+[。！？!?]*)*|\n+')
+
 
 def matching_text(text):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).casefold())
+
+
+def sentence_parts(text):
+    parts = []
+    start = 0
+    for mark in SENTENCE_END.finditer(text):
+        parts.append(text[start:mark.end()].strip())
+        start = mark.end()
+    parts.append(text[start:].strip())
+    return [part for part in parts if part]
 
 
 def sentences(text):
@@ -18,12 +30,13 @@ def sentences(text):
         if not re.match(r"^\s*(?:file://|\d{4}/\d+/\d+\s|\d+\.\d+\s)", line)
     ]
     body = re.sub(r"(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])", "", " ".join(lines))
-    return [part.strip() for part in re.split(r"(?<=[。！？!?；;])", body) if part.strip()]
+    return sentence_parts(body)
 
 
 def quoted_summary(refs, passages, groups):
     # Prefer one matching sentence. Some relations name one endpoint several sentences earlier.
-    for width in (1, 2, 3):
+    widths = (1, 2) if len(groups) == 1 else (1, 2, 3)
+    for width in widths:
         best = None
         best_score = None
         for ref in refs:

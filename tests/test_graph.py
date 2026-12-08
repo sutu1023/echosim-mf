@@ -108,6 +108,39 @@ def test_grf_010_012_each_claim_points_to_the_page_that_supports_it(tmp_path):
         assert client.get(base + "/graph").json()["progress"] == {"completed": 1, "total": 1}
 
 
+def test_grf_010_entity_summaries_keep_two_distinct_sentences_and_their_sources():
+    from echosim.graph import merge_batches, validate_graph
+    from echosim.graph_summaries import quoted_summary
+
+    def published(*bodies):
+        parts = []
+        for page, text in enumerate(bodies, 1):
+            ref = {"id": f"p{page}", "page": page, "document_id": "d", "filename": "材料.pdf"}
+            contributions = [text] if isinstance(text, str) else text
+            nodes = [{"id": str(i), "label": "云桥学院", "kind": "机构", "source": "s1",
+                      "summary": {"text": contribution, "source_ids": ["s1"]}}
+                     for i, contribution in enumerate(contributions)]
+            parts.append(validate_graph({"nodes": nodes, "edges": []}, ref))
+        return merge_batches(parts)["nodes"][0]["summary"]
+
+    a = "云桥学院开设晨读室。"
+    b = "晨读室周一开放。"
+    c = "读者服务组负责管理。"
+    d = "云桥学院委托青禾小组巡检晨读室。"
+    e = "青禾小组每周五提交巡检表。"
+    assert published(a + b + c) == {"method": "model", "text": a + b, "source_ids": ["p1"]}
+    assert published(a + b, d + e, c, a) == {
+        "method": "model", "text": a + d, "source_ids": ["p1", "p2", "p4"],
+    }
+    assert published(a, a) == {"method": "model", "text": a, "source_ids": ["p1", "p2"]}
+    assert published((a + b, c), d + e) == {"method": "model", "text": a + d, "source_ids": ["p1", "p2"]}
+
+    # Only the full three-sentence window is long enough to quote from this old fragment.
+    refs, passages = [{"id": "old"}], {"old": ["甲。", "乙。", "丙丁戊。"]}
+    assert quoted_summary(refs, passages, [["甲"]]) is None
+    assert quoted_summary(refs, passages, [["甲"], ["戊"]])["text"] == "甲。乙。丙丁戊。"
+
+
 def test_graph_publication_source_and_recovery(tmp_path):
     # GRF-003, GRF-010–012. A failed attempt leaves the complete version readable.
     path = tmp_path / "graph.db"
