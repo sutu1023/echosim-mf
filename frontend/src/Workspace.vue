@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, messageOf, roleName, type Project, type User } from './api'
 import Brand from './Brand.vue'
 import ProjectPage from './ProjectPage.vue'
 import PageNav from './PageNav.vue'
 import { usePagination } from './pagination'
+import { currentTarget, follow, navigate, routeNotice } from './navigation'
+import { pagesBuild, workspaceRoot } from './pagesRuntime'
+import { fromFragment, home, shareFragment, type Target } from './routeTarget'
 
 const props = defineProps<{ user: User }>()
 const emit = defineEmits<{ signedOut: [] }>()
@@ -18,7 +21,8 @@ const creating = ref(false)
 const loading = ref(true)
 const busy = ref(false)
 const problem = ref('')
-const initialRun = ref('')
+const legacyRun = ref('')
+function projectTarget(id: string): Target { return { ...home, projectId: id } }
 let navigation = 0
 
 async function load() {
@@ -27,17 +31,15 @@ async function load() {
   problem.value = ''
   loading.value = true
   try {
-    const route = location.hash.match(
-      /^#\/projects\/([a-zA-Z0-9_-]+)(?:\/runs\/([a-zA-Z0-9_-]+))?$/,
-    )
-    const id = route?.[1]
+    const route = pagesBuild ? currentTarget.value : fromFragment(location.hash)
+    const id = route?.projectId
     const [items, detail] = await Promise.all([
       api<Project[]>('/projects'),
       id ? api<Project>('/projects/' + id) : Promise.resolve(null),
     ])
     if (current !== navigation) return
     projects.value = items
-    initialRun.value = route?.[2] || ''
+    legacyRun.value = route?.runId || ''
     selected.value = detail
     creating.value = false
   } catch (cause) {
@@ -62,7 +64,8 @@ async function create() {
       body: { name: name.value },
     })
     name.value = ''
-    location.hash = '/projects/' + project.id
+    if (pagesBuild) navigate(projectTarget(project.id))
+    else location.hash = '/projects/' + project.id
   } catch (cause) {
     problem.value = messageOf(cause)
   } finally {
@@ -86,20 +89,24 @@ function renamed(project: Project) {
   )
 }
 
+if (pagesBuild) watch(() => currentTarget.value.projectId, load)
 onMounted(() => {
-  window.addEventListener('hashchange', load)
+  if (!pagesBuild) window.addEventListener('hashchange', load)
   load()
 })
-onUnmounted(() => window.removeEventListener('hashchange', load))
+onUnmounted(() => {
+  navigation++
+  window.removeEventListener('hashchange', load)
+})
 </script>
 
 <template>
   <div class="work-layout">
     <aside class="sidebar" @keydown.esc="menuOpen = false">
-      <a href="#/" class="workspace-brand" aria-label="返回项目工作区"><Brand /></a>
+      <a :href="pagesBuild ? workspaceRoot : '#/'" @click="follow($event, home)" class="workspace-brand" aria-label="返回项目工作区"><Brand /></a>
       <button class="mobile-menu" aria-controls="workspace-menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">菜单</button>
       <nav id="workspace-menu" :class="{ 'nav-open': menuOpen }" aria-label="工作区导航">
-        <a href="#/" class="nav-current" @click="menuOpen = false"
+        <a :href="pagesBuild ? workspaceRoot : '#/'" class="nav-current" @click="menuOpen = false; follow($event, home)"
           ><span aria-hidden="true">▤</span> 项目工作区</a
         >
       </nav>
@@ -117,17 +124,18 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
         工作区 <span>/</span> {{ selected ? '项目详情' : '所有项目' }}
       </header>
       <div class="work-content">
-        <p v-if="problem" class="error" role="alert">
-          {{ problem }} <a href="#/">返回项目列表</a>
+        <p v-if="problem || routeNotice" class="error" role="alert">
+          {{ problem || routeNotice }}
+          <a :href="pagesBuild ? workspaceRoot : '#/'" @click="follow($event, home)">返回项目列表</a>
         </p>
         <p v-if="loading" class="muted" role="status">正在读取项目…</p>
         <ProjectPage
           v-else-if="selected"
           :project="selected"
-          :initial-run="initialRun"
+          :initial-run="pagesBuild ? currentTarget.runId : legacyRun"
           @changed="renamed"
         />
-        <template v-else>
+        <template v-else-if="!pagesBuild || !currentTarget.projectId">
           <header class="section-heading">
             <div>
               <h1>项目工作区</h1>
@@ -168,7 +176,8 @@ onUnmounted(() => window.removeEventListener('hashchange', load))
               v-for="project in visibleProjects"
               :key="project.id"
               class="project-row"
-              :href="'#/projects/' + project.id"
+              :href="(pagesBuild ? workspaceRoot : '') + shareFragment(project.id)"
+              @click="follow($event, projectTarget(project.id))"
             >
               <span class="project-symbol" aria-hidden="true">≋</span>
               <div>

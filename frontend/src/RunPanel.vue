@@ -2,7 +2,10 @@
 import EventFeed from './EventFeed.vue'
 import ReplayPanel from './ReplayPanel.vue'
 import RoundPropagation from './RoundPropagation.vue'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { currentTarget, navigate } from './navigation'
+import { pagesBuild, tabSession } from './pagesRuntime'
+import ShareLink from './ShareLink.vue'
 import { api, messageOf, type Project } from './api'
 
 const props = defineProps<{ project: Project; initialRun?: string }>()
@@ -37,13 +40,16 @@ const runs = ref<Run[]>([]),
   current = ref<Run | null>(null)
 const busy = ref(false),
   problem = ref('')
-const keyStorage = 'echosim-mf:launch:' + props.project.id
+const keyStorage = pagesBuild
+  ? 'echosim:workspace-launch:' + tabSession()?.scope + ':' + props.project.id
+  : 'echosim-mf:launch:' + props.project.id
 let timer: number | undefined
 const selectedRun = ref('')
 const view = ref<'events' | 'propagation' | 'replay'>('events')
 const eventRound = ref(1)
 let selectionRevision = 0
 let polling = false
+let mounted = true
 
 async function reveal(id: string, revision: number) {
   try {
@@ -56,11 +62,15 @@ async function reveal(id: string, revision: number) {
   }
 }
 
-async function choose(id: string) {
+async function choose(id: string, replace = false) {
+  if (!mounted || !id) return
   const revision = ++selectionRevision
   view.value = 'events'
   eventRound.value = 1
   selectedRun.value = id
+  if (pagesBuild && currentTarget.value.projectId === props.project.id && currentTarget.value.stage === 'run') {
+    navigate({ ...currentTarget.value, runId: id }, replace)
+  }
   current.value = null
   problem.value = ''
   await reveal(id, revision)
@@ -82,7 +92,7 @@ async function load() {
   envs.value = await api(base + '/environments')
   selectedEnv.value = envs.value[0]?.id || ''
   runs.value = await api(base + '/runs')
-  if (runs.value.length) await choose(props.initialRun || runs.value[0].run_id)
+  await choose(props.initialRun || runs.value[0]?.run_id || '', true)
 }
 async function start() {
   busy.value = true
@@ -107,6 +117,9 @@ async function start() {
     busy.value = false
   }
 }
+watch(() => props.initialRun, (id) => {
+  if (pagesBuild && id && id !== selectedRun.value) choose(id, true)
+})
 onMounted(() => {
   load().catch((cause) => (problem.value = messageOf(cause)))
   timer = window.setInterval(() => {
@@ -119,7 +132,11 @@ onMounted(() => {
     }
   }, 1500)
 })
-onUnmounted(() => window.clearInterval(timer))
+onUnmounted(() => {
+  mounted = false
+  selectionRevision++
+  window.clearInterval(timer)
+})
 </script>
 <template>
   <section class="panel run-panel">
@@ -171,6 +188,7 @@ onUnmounted(() => window.clearInterval(timer))
           </option>
         </select>
       </label>
+      <ShareLink v-if="pagesBuild && current" :project-id="project.id" :run-id="current.run_id" />
       <div v-if="current?.status === 'completed'" class="run-completion">
         <strong>{{ current.completed_steps }} / {{ current.total_steps }} 个决策</strong>
         <small>运行标识 {{ current.run_id }}</small>
@@ -194,7 +212,7 @@ onUnmounted(() => window.clearInterval(timer))
         从检查点重试
       </button>
     </div>
-    <p v-else-if="!runs.length && !current" class="empty">此项目尚无运行。</p>
+    <p v-else-if="!runs.length && !current && !problem" class="empty">此项目尚无运行。</p>
     <nav v-if="current" class="run-views" aria-label="模拟视图">
       <button type="button" :aria-pressed="view === 'events'" @click="view = 'events'">双平台事件流</button>
       <button type="button" :aria-pressed="view === 'propagation'" :disabled="current.completed_steps === 0"

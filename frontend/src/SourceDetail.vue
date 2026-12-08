@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { api, messageOf } from './api'
+import PdfLink from './PdfLink.vue'
 import type { Citation } from './workflow'
 
 const props = defineProps<{
@@ -36,19 +37,7 @@ watch(
   <aside class="source-text" aria-label="材料证据">
     <header>
       <strong>{{ label || '材料依据' }} · 第 {{ source.page }} 页</strong>
-      <a
-        :href="
-          '/api/v1/projects/' +
-          projectId +
-          '/documents/' +
-          source.document_id +
-          '/pdf#page=' +
-          source.page
-        "
-        target="_blank"
-        rel="noopener"
-        >{{ source.filename }} ↗</a
-      >
+      <PdfLink :project-id="projectId" :document-id="source.document_id" :filename="source.filename" :page="source.page">{{ source.filename }} ↗</PdfLink>
     </header>
     <p v-if="problem" class="error">{{ problem }}</p>
     <p v-else>{{ text || '正在读取原文…' }}</p>
