@@ -11,5 +11,13 @@ https://{$ECHOSIM_PUBLIC_IP} {
 			profile shortlived
 		}
 	}
+	@legacy {
+		method GET HEAD
+		path / /index.html
+		expression {$ECHOSIM_PAGES_REDIRECT:false}
+	}
+	header @legacy Cache-Control no-store
+	# A distinct document URL skips the browser's cached copy of the old forwarding page.
+	redir @legacy {$ECHOSIM_PAGES_URL:https://sutu1023.github.io/echosim-mf/}?entry=legacy 302
 	reverse_proxy app:8000
 }

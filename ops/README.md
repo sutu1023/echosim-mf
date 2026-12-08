@@ -99,8 +99,18 @@ curl --noproxy '*' -fsS http://127.0.0.1:8097/health
 
 从外网用实际 IP 验证 `http://<IP>/health` 重定向到 HTTPS，`https://<IP>/health` 返回 200。浏览器打开应用后，依次验证登录、读写权限与原 PDF 回查。按本页步骤配置正式身份，部署复测记录位于 `reports/`。[账号与项目](#账号与项目)
 
-## GitHub Pages 入口
+## GitHub Pages 工作台
 
-仓库的 Pages 发布来源为 GitHub Actions。`EchoSim public entry` 在主分支的静态入口页或工作流发生变动时发布 `ops/pages/`，也支持在 Actions 页面手动重新发布。浏览器打开项目网址后会进入现有 HTTPS 服务，原站负责会话、项目访问及历史运行读取。[打开 EchoSim](https://sutu1023.github.io/echosim-mf/)
+仓库使用 GitHub Actions 发布 Pages。`EchoSim Pages workspace` 在主分支的前端或发布工作流变动时构建 Vue，上传 `frontend/dist-pages/`，也支持从 Actions 页面手动重新发布。页面留在项目短址，通过 `VITE_API_ORIGIN` 访问 HTTPS 业务接口。原站在独立的 `/auth/workspace` 窗口识别正式账号或该浏览器的体验案例。[打开 EchoSim](https://sutu1023.github.io/echosim-mf/) · [发布工作流](../.github/workflows/pages.yml)
 
-服务器地址变更时，同步更新静态页的工作台链接和对应的 `frontend/tests/pages_entry.test.mjs` 回归。用真实浏览器分别打开入口首页、带项目片段的链接及带运行片段的链接，核对最终地址和实际打开的数据。
+首次切换分三步。沿用原数据库、证书卷和私有运行配置。
+
+1. 部署兼容应用及授权窗口，在发布目录的 `.env` 中保持 `ECHOSIM_PAGES_REDIRECT=false`。公网 Compose 将 `ECHOSIM_PUBLIC_ORIGIN` 设为原站 HTTPS，将 `ECHOSIM_PAGES_URL` 设为完整的受信 Pages 项目根地址。确认原工作台与 `/health` 可用，再检查 `/auth/workspace`。
+2. 发布 Pages 工作台。入口使用 `/echosim-mf/` 作为资源基址。用真实浏览器从 Pages 授权并重开已有项目，核对材料页和报告下载。已有运行可以用「复制分享链接」交给获授权的人。
+3. 验证通过后，在同一发布目录的 `.env` 中设置 `ECHOSIM_PAGES_REDIRECT=true`，执行下列命令更新网关。旧站根和 `/index.html` 返回暂时重定向；浏览器携带原片段，到达 Pages 后工作台把目标保存在当前标签页。授权、API 与健康检查继续由原站处理。
+
+```sh
+docker compose -p echosim-mf -f compose.yaml -f ops/compose.public.yaml up -d --no-deps --no-build --pull never gateway
+```
+
+需要回退时，先将 `ECHOSIM_PAGES_REDIRECT` 恢复为 `false` 并应用同一网关命令。确认旧 IP 工作台可直接打开，再恢复上版 Pages 工件与应用镜像。
