@@ -75,7 +75,7 @@ uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base 
 | 工作台浏览 | `improve-workspace-navigation` | 主内容单独滚动，项目、角色、对话、模拟轮次与报告章节可直接定位。[工作台独立验收](../reports/review-18.md) |
 | 公网项目名入口 | `add-github-pages-entry` | 从项目名地址进入原服务，已有会话及受权深链可用，体验身份进入自己的案例。[公网入口独立验收](../reports/review-19.md) |
 | 图谱选中摘要 | `add-graph-selection-summaries` | GRF-010～012 核对实体总结、单条有向边的关系事实、摘要来源与冻结版本。 |
-| 仓库验证导航 | `document-repository-verification` | GOV-004、005 核对七类职责的实际文件、历史入口与可复跑命令。 |
+| 仓库验证导航 | `document-repository-verification` | GOV-004、005 核对七类职责的实际文件、历史入口与可复跑命令。[仓库首页与验证入口独立验收](../reports/review-21.md) |
 
 ## 证据与外部资源
 
