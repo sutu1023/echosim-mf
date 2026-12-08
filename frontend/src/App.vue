@@ -24,7 +24,7 @@ function endSession(keepShare = false) {
     location.hash = '/'
   }
 }
-function expired() { endSession() }
+function expired() { endSession(true) }
 async function restore() {
   loading.value = true
   error.value = ''

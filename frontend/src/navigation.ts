@@ -5,6 +5,7 @@ import type { User } from './api'
 
 export const currentTarget = shallowRef<Target>(home)
 export const routeNotice = shallowRef('')
+export const incomingShares = shallowRef(0)
 let scope = ''
 type Entry = { target: Target; scope: string; shared: boolean; invalid: boolean }
 
@@ -22,16 +23,18 @@ function entry(): Entry | null {
 function readLocation() {
   const incoming = fromFragment(location.hash)
   const saved = entry()
-  if (incoming) write(incoming, true, !scope)
-  else if (location.hash) write(home, true, !scope, location.hash !== '#/')
-  else if (saved && (saved.scope === scope || saved.shared)) {
-    write(saved.target, true, saved.shared && !scope, saved.invalid)
+  if (incoming) {
+    write(incoming, true, true)
+    incomingShares.value++
+  } else if (location.hash) write(home, true, !scope, location.hash !== '#/')
+  else if (saved && (saved.scope === scope || (saved.shared && !saved.scope))) {
+    write(saved.target, true, saved.shared, saved.invalid)
   } else write(home, true)
 }
 export function startNavigation() {
   // Keep an authenticated entry until /auth/me validates its account. Only an explicit share is unbound.
   const restored = entry()
-  if (restored && !restored.shared && tabSession()) scope = restored.scope
+  if (restored && tabSession()) scope = restored.scope
   readLocation()
   window.addEventListener('popstate', readLocation)
   window.addEventListener('hashchange', readLocation)
@@ -40,11 +43,19 @@ export function bindNavigation(user: User, newLogin: boolean) {
   if (!pagesBuild) return
   scope = user.id + '/' + (tabSession()?.scope || '')
   const saved = entry()
-  if (saved && (saved.shared || saved.scope === scope)) {
-    write(saved.target, true, false, saved.invalid)
+  if (saved && (saved.scope === scope || (saved.shared && !saved.scope))) {
+    write(saved.target, true, saved.shared, saved.invalid)
   } else if (newLogin && user.demo_project_id && user.demo_run_id) {
     write({ projectId: user.demo_project_id, runId: user.demo_run_id, stage: 'run' }, true)
   } else write(home, true)
+}
+// Only a share still awaiting its authoritative project or run response survives expiry.
+export function settleSharedTarget(projectId: string, runId: string) {
+  if (!pagesBuild || !scope) return
+  const saved = entry()
+  if (saved?.shared && saved.scope === scope && saved.target.projectId === projectId && saved.target.runId === runId) {
+    write(saved.target, true)
+  }
 }
 export function forgetNavigation(keepShare = false) {
   if (!pagesBuild) return

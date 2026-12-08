@@ -3,10 +3,10 @@ import EventFeed from './EventFeed.vue'
 import ReplayPanel from './ReplayPanel.vue'
 import RoundPropagation from './RoundPropagation.vue'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { currentTarget, navigate } from './navigation'
+import { currentTarget, navigate, settleSharedTarget } from './navigation'
 import { pagesBuild, tabSession } from './pagesRuntime'
 import ShareLink from './ShareLink.vue'
-import { api, messageOf, type Project } from './api'
+import { api, ApiError, messageOf, type Project } from './api'
 
 const props = defineProps<{ project: Project; initialRun?: string }>()
 const base = '/projects/' + props.project.id
@@ -54,11 +54,15 @@ let mounted = true
 async function reveal(id: string, revision: number) {
   try {
     const run = await api<Run>(base + '/runs/' + id)
-    if (revision === selectionRevision && selectedRun.value === id)
+    if (revision === selectionRevision && selectedRun.value === id) {
       current.value = run
+      settleSharedTarget(props.project.id, id)
+    }
   } catch (cause) {
-    if (revision === selectionRevision && selectedRun.value === id)
+    if (revision === selectionRevision && selectedRun.value === id) {
+      if (cause instanceof ApiError && [403, 404].includes(cause.status)) settleSharedTarget(props.project.id, id)
       problem.value = messageOf(cause)
+    }
   }
 }
 

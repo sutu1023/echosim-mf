@@ -10,14 +10,16 @@ def confirm(page, label):
     with page.expect_popup() as opening:
         page.get_by_role("button", name=label, exact=True).click()
     popup = opening.value
+    origin = urlsplit(popup.url)
     popup.get_by_role("button", name="授权并返回工作台", exact=True).click()
+    return origin.scheme + "://" + origin.netloc
 
 
 def check(context, root):
     page = context.new_page()
     page.goto(root + "?entry=legacy")
     expect(page).to_have_url(root)
-    confirm(page, "以复核员体验")
+    service = confirm(page, "以复核员体验")
     expect(page.locator(".run-completion")).to_be_visible()
     run = page.get_by_label("历史运行").input_value()
     page.get_by_role("button", name="复制运行链接", exact=True).click()
@@ -63,6 +65,29 @@ def check(context, root):
     expect(receiver.get_by_role("alert")).to_contain_text("找不到")
     expect(receiver.locator(".run-completion")).to_have_count(0)
     expect(receiver).to_have_url(root)
+
+    # Hash-only navigation is same-document. Recheck even when the incoming project
+    # matches the one on screen; restore this explicit share only until it is read.
+    page.goto(root)
+    confirm(page, "以复核员体验")
+    page.get_by_role("button", name="材料来源", exact=True).click()
+    expect(page.locator(".reader")).to_be_visible()
+    original = context.new_page()
+    original.goto(service + "/health")
+    revoke = "async () => (await fetch('/api/v1/auth/logout', { method: 'POST' })).status"
+    assert original.evaluate(revoke) == 204
+    page.goto(share.split("/runs/")[0], wait_until="commit")
+    expect(page.get_by_role("button", name="以复核员体验")).to_be_visible()
+    expect(page).to_have_url(root)
+    confirm(page, "以复核员体验")
+    expect(page.locator(".reader")).to_be_visible()
+    expect(page.locator(".run-completion")).to_have_count(0)
+
+    assert original.evaluate(revoke) == 204
+    page.reload()
+    confirm(page, "以复核员体验")
+    expect(page.locator(".run-completion")).to_be_visible()
+    expect(page).to_have_url(root)
 
 
 if __name__ == "__main__":

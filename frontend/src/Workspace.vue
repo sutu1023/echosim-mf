@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { api, messageOf, roleName, type Project, type User } from './api'
+import { api, ApiError, messageOf, roleName, type Project, type User } from './api'
 import Brand from './Brand.vue'
 import ProjectPage from './ProjectPage.vue'
 import PageNav from './PageNav.vue'
 import { usePagination } from './pagination'
-import { currentTarget, follow, navigate, routeNotice } from './navigation'
+import { currentTarget, follow, incomingShares, navigate, routeNotice, settleSharedTarget } from './navigation'
 import { pagesBuild, workspaceRoot } from './pagesRuntime'
 import { fromFragment, home, shareFragment, type Target } from './routeTarget'
 
@@ -30,8 +30,8 @@ async function load() {
   menuOpen.value = false
   problem.value = ''
   loading.value = true
+  const route = pagesBuild ? currentTarget.value : fromFragment(location.hash)
   try {
-    const route = pagesBuild ? currentTarget.value : fromFragment(location.hash)
     const id = route?.projectId
     const [items, detail] = await Promise.all([
       api<Project[]>('/projects'),
@@ -41,9 +41,13 @@ async function load() {
     projects.value = items
     legacyRun.value = route?.runId || ''
     selected.value = detail
+    if (detail && !route?.runId) settleSharedTarget(detail.id, '')
     creating.value = false
   } catch (cause) {
     if (current === navigation) {
+      if (route && cause instanceof ApiError && [403, 404].includes(cause.status)) {
+        settleSharedTarget(route.projectId, route.runId)
+      }
       selected.value = null
       problem.value = messageOf(cause)
     }
@@ -89,7 +93,7 @@ function renamed(project: Project) {
   )
 }
 
-if (pagesBuild) watch(() => currentTarget.value.projectId, load)
+if (pagesBuild) watch([() => currentTarget.value.projectId, incomingShares], load)
 onMounted(() => {
   if (!pagesBuild) window.addEventListener('hashchange', load)
   load()
