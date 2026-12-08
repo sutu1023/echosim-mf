@@ -44,6 +44,70 @@ def create_project(app, client, path):
     return "/api/v1/projects/" + project
 
 
+def test_grf_010_012_each_claim_points_to_the_page_that_supports_it(tmp_path):
+    from weasyprint import HTML
+
+    pages = (
+        "以下为验收用虚构材料。云桥学院开设晨读室，每周一向读者开放。晨读室由读者服务组管理。",
+        "云桥学院委托青禾小组巡检晨读室。青禾小组每周五将巡检表交给读者服务组。",
+    )
+    pdf = HTML(string=f"<p>{pages[0]}</p><p style='break-before:page'>{pages[1]}</p>").write_pdf()
+
+    class AdjacentFacts:
+        name = "adjacent-facts-test"
+
+        def __init__(self):
+            self.calls = []
+
+        def complete(self, purpose, instruction, data, max_tokens):
+            available = {row["page"]: alias for alias, row in data["sources"].items()}
+            self.calls.append(set(available))
+
+            def described(fields, facts):
+                # Reproduce the provider combining all visible facts but citing its first source.
+                visible = [(available[p], text) for p, text in facts.items() if p in available]
+                source = visible[0][0]
+                return {**fields, "source": source,
+                        "summary": {"text": "".join(text for _, text in visible), "source_ids": [source]}}
+
+            school = {1: "云桥学院开设晨读室，每周一向读者开放。", 2: "云桥学院委托青禾小组巡检晨读室。"}
+            group = {1: "晨读室由读者服务组管理。", 2: "读者服务组每周五接收青禾小组交来的巡检表。"}
+            nodes = [described({"id": key, "label": label, "kind": kind}, facts)
+                     for key, label, kind, facts in (("school", "云桥学院", "单位", school),
+                                                     ("room", "晨读室", "场所", school),
+                                                     ("group", "读者服务组", "机构", group))]
+            if 2 in available:
+                nodes.append(described({"id": "team", "label": "青禾小组", "kind": "机构"},
+                                       {2: "青禾小组每周五提交巡检表。"}))
+            edge = described({"from": "school", "to": "room", "label": "参与运营"}, school)
+            return Reply({"nodes": nodes, "edges": [edge]})
+
+    path = tmp_path / "two-pages.db"
+    model = AdjacentFacts()
+    app = create_app(path, model=model)
+    with TestClient(app) as client:
+        base = create_project(app, client, path)
+        client.post(base + "/documents", files={"file": ("材料.pdf", pdf, "application/pdf")}).raise_for_status()
+        result = client.post(base + "/graph")
+        result.raise_for_status()
+        content = result.json()["content"]
+        for item in content["nodes"] + content["edges"]:
+            summary = item["summary"]
+            refs = [client.get(base + "/evidence/chunks/" + key).json() for key in summary["source_ids"]]
+            cited_pages = {ref["page"] for ref in refs}
+            expected_pages = {2} if item["label"] == "青禾小组" else {1, 2}
+            for page, terms in ((1, ("开设", "周一", "管理")), (2, ("青禾", "巡检", "周五", "委托"))):
+                mentioned = any(term in summary["text"] for term in terms)
+                assert mentioned == (page in expected_pages)
+                if mentioned:
+                    assert page in cited_pages, (item["label"], summary["text"], cited_pages)
+                    assert any(ref["page"] == page and any(term in ref["text"] for term in terms) for ref in refs)
+            assert cited_pages == expected_pages
+        assert model.calls == [{1}, {2}]
+        assert content["coverage"]["chunks"] == 2 and content["coverage"]["batches"] == 1
+        assert client.get(base + "/graph").json()["progress"] == {"completed": 1, "total": 1}
+
+
 def test_graph_publication_source_and_recovery(tmp_path):
     # GRF-003, GRF-010–012. A failed attempt leaves the complete version readable.
     path = tmp_path / "graph.db"
