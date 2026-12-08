@@ -53,10 +53,11 @@ def me(request: Request):
 def logout(request: Request):
     user = user_for(request, "session.logout")
     with connect(request.app.state.db_path) as conn:
-        conn.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash(request.cookies[COOKIE]),))
+        conn.execute("DELETE FROM sessions WHERE token_hash=?", (request.state.session_hash,))
     audit(request, "session.logout", "success", user_id=user["id"])
     response = Response(status_code=204)
-    response.delete_cookie(COOKIE, secure=secure_cookie(request), httponly=True, samesite="strict")
+    if not request.headers.get("authorization"):
+        response.delete_cookie(COOKIE, secure=secure_cookie(request), httponly=True, samesite="strict")
     return response
 
 

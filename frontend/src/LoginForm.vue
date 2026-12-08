@@ -2,6 +2,9 @@
 import { onMounted, ref } from 'vue'
 import { api, messageOf, type Role, type User } from './api'
 import Brand from './Brand.vue'
+import { bindVisitor, signIntoDemo } from './firstPartySession'
+
+const props = defineProps<{ authorization?: boolean }>()
 
 const emit = defineEmits<{ signedIn: [user: User] }>()
 const username = ref('')
@@ -9,35 +12,15 @@ const password = ref('')
 const error = ref('')
 const busy = ref(false)
 const preparing = ref<Role | null>(null)
-let binding: Promise<boolean>
-function bind() {
-  const request = () => api('/auth/demo/visitor', { method: 'POST' })
-  return navigator.locks
-    ? navigator.locks.request('echosim-demo-visitor', request)
-    : request()
-}
-onMounted(() => {
-  binding = bind().then(
-    () => true,
-    () => false,
-  )
-})
+onMounted(() => { bindVisitor().catch(() => {}) })
 async function enterDemo(role: Role) {
   if (busy.value) return
   busy.value = true
   preparing.value = role
   error.value = ''
   try {
-    if (!(await binding)) await bind()
-    const signIn = () =>
-      api<{ user: User; project_id: string; run_id: string }>('/auth/demo', {
-        method: 'POST',
-        body: { role },
-      })
-    const result = navigator.locks
-      ? await navigator.locks.request('echosim-demo-login', signIn)
-      : await signIn()
-    location.hash = '/projects/' + result.project_id + '/runs/' + result.run_id
+    const result = await signIntoDemo(role)
+    if (!props.authorization) location.hash = '/projects/' + result.project_id + '/runs/' + result.run_id
     emit('signedIn', result.user)
   } catch (cause) {
     error.value = messageOf(cause)

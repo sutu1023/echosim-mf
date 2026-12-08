@@ -75,17 +75,31 @@ def audit(request: Request, operation: str, result: str, *, user_id=None, projec
 
 
 def user_for(request: Request, operation: str = "session.read", project_id: str | None = None):
-    token = request.cookies.get(COOKIE, "")
+    now = int(time.time())
+    authorization = request.headers.get("authorization", "")
+    origin = request.headers.get("origin")
     with connect(request.app.state.db_path) as conn:
+        if authorization or origin == request.app.state.pages_origin:
+            session = None
+            scheme, _, token = authorization.partition(" ")
+            if scheme.lower() == "bearer" and token and origin == request.app.state.pages_origin:
+                session = conn.execute(
+                    "SELECT session_hash FROM workspace_tokens WHERE token_hash=? AND origin=? AND expires_at>?",
+                    (token_hash(token), origin, now),
+                ).fetchone()
+            session_hash = session["session_hash"] if session else ""
+        else:
+            session_hash = token_hash(request.cookies.get(COOKIE, ""))
         row = conn.execute(
             """SELECT u.id,u.username,u.display_name,u.role,d.project_id AS demo_project_id,d.run_id AS demo_run_id
                FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN demo_visitors d ON d.analyst_id=u.id OR d.reviewer_id=u.id
                WHERE s.token_hash=? AND s.expires_at>?""",
-            (token_hash(token), int(time.time())),
+            (session_hash, now),
         ).fetchone()
     if not row:
         audit(request, operation, "unauthenticated", project_id=project_id)
         raise error(401, "unauthenticated", "请先登录。")
+    request.state.session_hash = session_hash
     return {k: v for k, v in dict(row).items() if v is not None}
 
 
