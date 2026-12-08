@@ -10,6 +10,43 @@
 
 上游各步所调用的服务、可复用的设计思路及对应 change 见[参考仓库拆解](mirofish-reference.md)。
 
+## 从图谱到报告
+
+1. 在「图谱构建」观察材料分批处理进度。先从概览选择实体，或按名称、别名、类型定位，再翻阅每批最多 8 个邻居。用同一对端点的不同材料关系核对各自摘要、物理页和原文。
+2. 在「环境搭建」选择快速或完整配置。完整环境包含六类共 50 个角色，两个平台各 40 轮、每轮每平台 4 个决策，共 320 次。快速环境每类选一位角色，按 2 轮、每轮每平台 2 个决策运行，共 8 次。既有快照按保存的角色、轮数和步数读取。
+3. 启动后在模拟页按轮查看短帖和论坛，沿「查看关联原帖」打开直接父帖。在逐轮传播图核对该运行冻结的材料图谱、模拟传播线和本轮新增传播。历史运行可在回放入口重新打开。
+4. 运行完成后进入「研判报告」并选择该运行。报告的材料引用打开原始物理页，事件引用打开对应发言。报告可导出 PDF，在离线文件中核对引用。页面还展示技能及 MCP 调用记录。「深度互动」支持追问报告、询问单个角色或比较多个角色对同一问题的回答。
+
+## 专项验证命令
+
+所有命令从仓库根目录运行。安装 Node 22、uv、Python 3.12、OpenSpec 1.14.3、Make，以及本机生成 PDF 所需的 Pango 和中文字体。构建与质量门禁可用 `make check`，依赖及密钥审计可用 `make check-security`。在依赖就绪的工作树可单独运行用例。[本机依赖](../ops/README.md#本地开发与模型配置) · [本地门禁](../Makefile)
+
+```sh
+uv run --frozen --python 3.12 pytest -q tests/test_graph.py tests/test_demo.py
+node --experimental-strip-types --test frontend/tests/graph_layout.test.mjs
+openspec validate --all --strict --no-interactive
+```
+
+浏览器复测需要 Chrome 和正在提供工作台的独立本地服务。`make up` 可启动完整服务，也可在 `make check` 后用下列命令启动临时库的 API。开发机运行所需模型配置见运维说明，回放预置案例直接读取已有材料。
+
+```sh
+review_dir=$(mktemp -d)
+ECHOSIM_DB_PATH="$review_dir/review.sqlite3" PYTHONPATH=backend uv run --frozen --python 3.12 uvicorn echosim.app:app --host 127.0.0.1 --port 8097 --no-access-log
+```
+
+在另一个终端执行桌面与手机复测。脚本创建独立浏览器上下文，检查失败时返回非零。CI 在 `make check` 后执行同一组场景，安全门禁由独立作业运行。[浏览器场景](../reports/browser_review/run.py) · [CI 实际顺序](../.github/workflows/checks.yml)
+
+```sh
+for width in 1440 390; do
+  for scenario in feed graph workspace; do
+    uv run --python 3.12 --script reports/browser_review/run.py "$scenario" --base http://127.0.0.1:8097 --channel chrome --width "$width"
+  done
+done
+uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base http://127.0.0.1:8097 --channel chrome
+```
+
+状态压测使用可登录的复核员和该账号获授权的项目、运行。以相同参数比对 P95、吞吐与错误率，登记受测提交、入口和负载环境。[压测方法、命令与历史结果](../reports/bench.md)
+
 ## 里程碑和独立交接
 
 本轮增强案例从原武大 PDF 的 25 页、53 个片段构图，核对至少 100 个去重实体。完整运行对照 50 个角色和 320 个决策，从较早轮与末轮复查传播边、物理页和事件 E320。快速运行对照 8 个决策，原四轮历史对照 16 个决策。恢复核验按所选快照的轮数和每平台决策数计算。[增强运行说明](../README.md#图谱与双平台运行)
@@ -37,6 +74,8 @@
 | 事件流原帖 | `fix-event-feed-parent-post` | 从短帖和论坛的卡片在当前视口核对直接父帖、继续上溯并回到原按钮。[原帖独立验收](../reports/review-16.md) |
 | 工作台浏览 | `improve-workspace-navigation` | 主内容单独滚动，项目、角色、对话、模拟轮次与报告章节可直接定位。[工作台独立验收](../reports/review-18.md) |
 | 公网项目名入口 | `add-github-pages-entry` | 从项目名地址进入原服务，已有会话及受权深链可用，体验身份进入自己的案例。[公网入口独立验收](../reports/review-19.md) |
+| 图谱选中摘要 | `add-graph-selection-summaries` | GRF-010～012 核对实体总结、单条有向边的关系事实、摘要来源与冻结版本。 |
+| 仓库验证导航 | `document-repository-verification` | GOV-004、005 核对七类职责的实际文件、历史入口与可复跑命令。 |
 
 ## 证据与外部资源
 
