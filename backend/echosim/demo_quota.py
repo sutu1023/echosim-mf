@@ -1,5 +1,6 @@
 """Admission and per-attempt accounting for a browser's private demo project."""
 
+import sqlite3
 import time
 
 TOKEN_LIMIT = 800_000
@@ -30,15 +31,24 @@ def settle_expired(conn, project=None):
 
 def balance(conn, project):
     settle_expired(conn, project)
-    row = conn.execute(
-        """SELECT COALESCE(SUM(charged), 0) AS used,
-                  COALESCE(SUM(CASE WHEN basis='reserved' THEN reservation END), 0) AS reserved
-           FROM demo_token_attempts WHERE project_id=?""",
-        (project,),
-    ).fetchone()
+    amounts = """SELECT COALESCE(charged, 0) AS used,
+                        CASE WHEN basis='reserved' THEN reservation ELSE 0 END AS reserved
+                 FROM demo_token_attempts WHERE project_id=?"""
+    try:
+        used, reserved = conn.execute(
+            f"SELECT COALESCE(SUM(used), 0), COALESCE(SUM(reserved), 0) FROM ({amounts})", (project,)
+        ).fetchone()
+    except sqlite3.OperationalError as exc:
+        if str(exc) != "integer overflow":
+            raise
+        # Each receipt fits in SQLite INTEGER, while their sum may require a Python integer.
+        used = reserved = 0
+        for charge, hold in conn.execute(amounts, (project,)):
+            used += charge
+            reserved += hold
     return {
-        "limit": TOKEN_LIMIT, "used": row["used"], "reserved": row["reserved"],
-        "remaining": max(0, TOKEN_LIMIT - row["used"] - row["reserved"]),
+        "limit": TOKEN_LIMIT, "used": used, "reserved": reserved,
+        "remaining": max(0, TOKEN_LIMIT - used - reserved),
     }
 
 

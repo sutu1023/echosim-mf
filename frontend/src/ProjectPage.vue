@@ -179,7 +179,7 @@ async function share() {
     <p v-if="quota" class="quota-summary" role="status">
       <strong>体验模型额度</strong>
       <span>剩余 {{ quota.remaining.toLocaleString('zh-CN') }} / {{ quota.limit.toLocaleString('zh-CN') }} token</span>
-      <span>已用 {{ quota.used.toLocaleString('zh-CN') }} · 预留 {{ quota.reserved.toLocaleString('zh-CN') }}</span>
+      <span>{{ Number.isSafeInteger(quota.used) ? '已用 ' + quota.used.toLocaleString('zh-CN') : '已用超过体验总额' }} · 预留 {{ quota.reserved.toLocaleString('zh-CN') }}</span>
     </p>
     <nav class="workflow-tabs" aria-label="项目流程">
       <button

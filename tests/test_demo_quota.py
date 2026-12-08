@@ -95,6 +95,32 @@ def configure(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fixture")
 
 
+def test_acc_014_015_total_above_sqlite_integer_limit(demo, monkeypatch):
+    path, _, client, entry, base = demo
+    run = base + "/runs/" + entry["run_id"]
+    usage = [41, (1 << 63) - 1]
+    received = []
+    configure(monkeypatch)
+
+    def provider(url, **options):
+        tokens = usage[len(received)]
+        received.append(tokens)
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": '{"supported":false}'}}], "usage": {"total_tokens": tokens},
+        })
+
+    monkeypatch.setattr(httpx, "post", provider)
+    for _ in usage:
+        assert post_question(client, run + "/dialogue", "report", "报告的依据是什么？").status_code == 201
+    assert quota(client, base) == {"limit": 800_000, "used": sum(usage), "reserved": 0, "remaining": 0}
+    assert client.get(run + "/replay").status_code == 200
+    assert client.get(run + "/report").json()["version_id"]
+    denied(post_question(client, run + "/dialogue", "report", "还能生成吗？"))
+    assert received == usage
+    with connect(path) as conn:
+        assert [r["tokens"] for r in conn.execute("SELECT tokens FROM model_calls ORDER BY rowid")] == usage
+
+
 def test_acc_015_concurrent_exact_coverage_and_late_measured_usage(demo, monkeypatch):
     path, _, client, entry, base = demo
     project = entry["project_id"]
