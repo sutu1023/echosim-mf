@@ -356,7 +356,7 @@ const interactions = computed(() => {
           :transform="
             'translate(' + layout.get(n.id)!.x + ' ' + layout.get(n.id)!.y + ')'
           "
-          class="graph-node"
+          class="graph-node material-node"
           tabindex="0"
           role="button"
           :aria-label="'查看实体 ' + n.label"

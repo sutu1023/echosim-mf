@@ -775,7 +775,8 @@ h1 {
 .network-legend span:nth-child(2)::before { background: #c89776; }
 .network-legend span:nth-child(3)::before { background: #ad402b; }
 .flow-link { cursor: pointer; pointer-events: stroke; }
-.network-map .graph-node text { font-size: 14px; pointer-events: none; }
+.material-node { pointer-events: bounding-box; }
+.network-map .graph-node text { font-size: 14px; pointer-events: all; }
 .graph-list {
   margin-top: 1rem;
 }

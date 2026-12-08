@@ -26,6 +26,10 @@ async function load() {
   const request = ++revision
   const result = await api<GraphStage>(uri)
   if (request !== revision) return
+  // Progress and attempt status change during a rebuild. The published graph is immutable.
+  if (state.value?.content && result.version_id === state.value.version_id) {
+    result.content = state.value.content
+  }
   state.value = result
   if (result.status === 'running') poll()
   else if (!busy.value) stop()

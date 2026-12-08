@@ -73,9 +73,45 @@ def check_parallel_edges(page, graph, svg, project, data, by_name):
     listed.locator("summary").click()
 
 
+def check_polling_selection(page, project, snapshot, hub):
+    # Make the normal graph GET report a rebuild, then publish the next version.
+    # Each poll has fresh JSON even while the published graph version stays the same.
+    url = project + "/graph"
+    published, reads = False, 0
+
+    def stage_response(route):
+        nonlocal reads
+        reads += 1
+        if published:
+            route.fulfill(json={**snapshot, "version_id": "next-graph"})
+        else:
+            route.fulfill(json={**snapshot, "status": "running", "progress": {"completed": reads, "total": 27}})
+
+    page.route(url, stage_response)
+    try:
+        stage(page, "图谱构建")
+        graph = page.locator(".network-map")
+        choose = graph.get_by_label("定位实体")
+        choose.select_option(hub["id"])
+        card = check_summary(page, graph, project, hub)
+        with page.expect_response(url) as poll:
+            pass
+        progress = poll.value.json()["progress"]
+        expect(page.get_by_role("status")).to_contain_text(f"{progress['completed']} / 27")
+        expect(card).to_have_attribute("data-selection-id", hub["id"])
+        expect(choose).to_have_value(hub["id"])
+        published = True
+        expect(card).to_have_count(0)
+        expect(choose).to_have_value("")
+    finally:
+        page.unroute(url, stage_response)
+    return reads
+
+
 def check(page, run):
     project = run.rsplit("/runs/", 1)[0]
-    data = get_json(page, project + "/graph")["content"]
+    snapshot = get_json(page, project + "/graph")
+    data = snapshot["content"]
     by_name = {n["label"]: n for n in data["nodes"]}
     names = {n["id"]: n["label"] for n in data["nodes"]}
     require((len(by_name), len(data["edges"])) == (319, 356), "图谱验收需使用固定武大案例")
@@ -114,6 +150,20 @@ def check(page, run):
     graph.get_by_role("button", name="全图").click()
     expect(svg).to_have_attribute("viewBox", initial_view)
 
+    hub = by_name["武汉大学"]
+    hub_node = svg.get_by_role("button", name="查看实体 武汉大学", exact=True)
+    for element in (hub_node.locator("text"), hub_node):
+        element.scroll_into_view_if_needed()
+        box = element.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        if page.viewport_size["width"] == 390:
+            page.touchscreen.tap(x, y)
+        else:
+            page.mouse.click(x, y)
+        check_summary(page, graph, project, hub).press("Escape")
+        expect(hub_node).to_be_focused()
+        graph.get_by_role("button", name="全图").click()
+
     search = graph.get_by_role("searchbox", name="搜索实体")
     choose = graph.get_by_label("定位实体")
     isolated = next(n for n in data["nodes"] if degree[n["id"]] == 0)
@@ -127,7 +177,6 @@ def check(page, run):
     options = set(choose.locator("option").evaluate_all("els => els.map(e => e.value)")) - {""}
     require(options == expected_ids, "类型筛选未覆盖完整图谱")
     graph.get_by_role("button", name="全图").click()
-    hub = by_name["武汉大学"]
     search.fill("WHU")
     choose.select_option(hub["id"])
     check_summary(page, graph, project, hub)
@@ -201,6 +250,7 @@ def check(page, run):
     parent = next(e for e in events if e["id"] == event["parent_id"])
     article.get_by_role("button", name=f"查看关联原帖 #{parent['ordinal']}").click()
     expect(article).to_contain_text(parent["text"])
+    rebuild_reads = check_polling_selection(page, project, snapshot, hub)
     return {"overview": len(shown), "labels_without_overlap": len(labels), "hub_edges": len(incident),
             "unique_neighbors": len(observed), "batches": batches, "parallel_edges": {"e1": 1, "e197": 14},
-            "propagation_edges": counts}
+            "label_selection": hub["id"], "rebuild_reads": rebuild_reads, "propagation_edges": counts}
