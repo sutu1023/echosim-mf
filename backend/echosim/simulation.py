@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from .artifacts import require_text
 from .db import connect
+from .demo_quota import QuotaExceeded
 from .environment import snapshot
 from .model import ModelFailure, ask, ask_json
 from .observability import log_event
@@ -44,7 +45,7 @@ def claim(path, owner, lease_seconds):
             (owner, now + lease_seconds, job["run_id"]),
         )
         conn.execute(
-            "UPDATE runs SET status='running',error=NULL WHERE id=?", (job["run_id"],)
+            "UPDATE runs SET status='running',error=NULL,error_code=NULL WHERE id=?", (job["run_id"],)
         )
     return dict(job)
 
@@ -269,7 +270,7 @@ def work_once(path, model, owner, lease_seconds=12):
             text, parent = validate_action(result, data, targets)
             data["action"] = result["action"]
             commit_event(path, job, owner, data, actor, text, parent, visible, memory)
-    except ModelFailure as exc:
+    except (ModelFailure, QuotaExceeded) as exc:
         with connect(path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             changed = conn.execute(
@@ -278,8 +279,8 @@ def work_once(path, model, owner, lease_seconds=12):
             )
             if changed.rowcount:
                 conn.execute(
-                    "UPDATE runs SET status='failed',error=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?",
-                    (str(exc), run_id),
+                    "UPDATE runs SET status='failed',error=?,error_code=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?",
+                    (str(exc), exc.code, run_id),
                 )
         log_event("run.failed", run_id=run_id, request_id=request_id, reason=exc.code)
     return True

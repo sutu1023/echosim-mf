@@ -95,7 +95,8 @@ CREATE TABLE IF NOT EXISTS runs (
     idempotency_key TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','completed','failed')),
     rounds INTEGER NOT NULL, total_steps INTEGER NOT NULL, completed_steps INTEGER NOT NULL DEFAULT 0, error TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE(project_id,idempotency_key)
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), error_code TEXT,
+    UNIQUE(project_id,idempotency_key)
 );
 CREATE INDEX IF NOT EXISTS runs_project_date ON runs(project_id,created_at);
 CREATE TABLE IF NOT EXISTS jobs (
@@ -148,3 +149,13 @@ CREATE TABLE IF NOT EXISTS demo_visitors (
     reviewer_id TEXT UNIQUE REFERENCES users(id),
     run_id TEXT UNIQUE REFERENCES runs(id)
 );
+CREATE TABLE IF NOT EXISTS demo_token_attempts (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES demo_visitors(project_id),
+    request_id TEXT NOT NULL, run_id TEXT, purpose TEXT NOT NULL,
+    reservation INTEGER NOT NULL CHECK(reservation>0), expires_at REAL NOT NULL,
+    basis TEXT NOT NULL DEFAULT 'reserved' CHECK(basis IN ('reserved','reported','estimated','unsent')),
+    charged INTEGER CHECK(charged>=0),
+    CHECK((basis='reserved') = (charged IS NULL))
+);
+CREATE INDEX IF NOT EXISTS demo_attempts_project ON demo_token_attempts(project_id);
+CREATE INDEX IF NOT EXISTS demo_attempts_pending ON demo_token_attempts(expires_at) WHERE basis='reserved';

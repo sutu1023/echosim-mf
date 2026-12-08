@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query, Request
 
 from .access import audit, error, project_for
 from .db import connect
+from .demo_quota import check_queue_balance
 from .environment import snapshot
 from .runs import check_demo_capacity, get_run
 from .simulation import read_events
@@ -69,13 +70,14 @@ def resume(request: Request, project_id: str, run_id: str):
         conn.execute("BEGIN IMMEDIATE")
         if conn.execute("SELECT 1 FROM jobs WHERE run_id=? AND status='failed'", (run_id,)).fetchone():
             check_demo_capacity(conn, project_id, run_id)
+            check_queue_balance(conn, project_id)
         changed = conn.execute(
             "UPDATE jobs SET status='queued',lease_owner=NULL,lease_until=0 WHERE run_id=? AND status='failed'",
             (run_id,),
         )
         if changed.rowcount:
             conn.execute(
-                "UPDATE runs SET status='queued',error=NULL WHERE project_id=? AND id=?",
+                "UPDATE runs SET status='queued',error=NULL,error_code=NULL WHERE project_id=? AND id=?",
                 (project_id, run_id),
             )
     audit(request, "run.resume", "accepted", user_id=user["id"], project_id=project_id)

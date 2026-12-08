@@ -4,7 +4,7 @@ import GraphPanel from './GraphPanel.vue'
 import CastPanel from './CastPanel.vue'
 import RunPanel from './RunPanel.vue'
 import AnalysisPanel from './AnalysisPanel.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import ShareLink from './ShareLink.vue'
 import { currentTarget, follow, navigate } from './navigation'
 import { pagesBuild, workspaceRoot } from './pagesRuntime'
@@ -36,10 +36,50 @@ const sharing = ref(false)
 const busy = ref(false)
 const problem = ref('')
 const notice = ref('')
+const quota = ref(props.project.demo_token_quota)
+const pendingWrites = ref(0)
+let quotaRevision = 0
+
+async function refreshQuota() {
+  const id = props.project.id
+  if (!props.project.demo_run_id) return
+  const revision = ++quotaRevision
+  try {
+    const detail = await api<Project>('/projects/' + id)
+    if (revision === quotaRevision && props.project.id === id) quota.value = detail.demo_token_quota
+  } catch {
+    // Keep the last balance until the next operation, tab focus, or stage change.
+  }
+}
+function projectWritten(event: Event) {
+  const { projectId, started } = (event as CustomEvent<{ projectId: string; started: boolean }>).detail
+  if (projectId !== props.project.id || !props.project.demo_run_id) return
+  pendingWrites.value = Math.max(0, pendingWrites.value + (started ? 1 : -1))
+  if (!started) refreshQuota()
+}
+watch(() => props.project, (project) => { quota.value = project.demo_token_quota })
+watch(active, refreshQuota)
+watch(() => pendingWrites.value > 0 || (quota.value?.reserved ?? 0) > 0, (waiting, _, cleanup) => {
+  if (waiting) {
+    const timer = window.setInterval(refreshQuota, 2000)
+    cleanup(() => window.clearInterval(timer))
+  }
+}, { immediate: true })
+onMounted(() => {
+  window.addEventListener('focus', refreshQuota)
+  window.addEventListener('project-write', projectWritten)
+})
+onUnmounted(() => {
+  quotaRevision++
+  window.removeEventListener('focus', refreshQuota)
+  window.removeEventListener('project-write', projectWritten)
+})
 
 watch(
   () => props.project.id,
   () => {
+    quotaRevision++
+    pendingWrites.value = 0
     editing.value = false
     sharing.value = false
     problem.value = ''
@@ -136,6 +176,11 @@ async function share() {
       <span>创建时间</span
       ><time>{{ new Date(project.created_at).toLocaleString('zh-CN') }}</time>
     </div>
+    <p v-if="quota" class="quota-summary" role="status">
+      <strong>体验模型额度</strong>
+      <span>剩余 {{ quota.remaining.toLocaleString('zh-CN') }} / {{ quota.limit.toLocaleString('zh-CN') }} token</span>
+      <span>已用 {{ quota.used.toLocaleString('zh-CN') }} · 预留 {{ quota.reserved.toLocaleString('zh-CN') }}</span>
+    </p>
     <nav class="workflow-tabs" aria-label="项目流程">
       <button
         v-for="step in steps"
@@ -163,6 +208,8 @@ async function share() {
       :key="project.id"
       :project="project"
       :initial-run="initialRun"
+      :quota="quota"
+      @run-progress="refreshQuota"
     />
     <AnalysisPanel
       @open-dialogue="active = 'dialogue'"
@@ -176,4 +223,5 @@ async function share() {
 </template>
 <style scoped>
 .project-links { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.quota-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin: .65rem 0; font-size: .875rem; }
 </style>

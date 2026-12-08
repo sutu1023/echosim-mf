@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from .access import error
 from .db import connect
+from .demo_quota import QuotaExceeded
 from .model import ModelFailure
 
 
@@ -38,12 +39,14 @@ def generate(request, project, kind, build, scope=""):
         )
     try:
         content = build(model, request_id)
-    except ModelFailure as exc:
+    except (ModelFailure, QuotaExceeded) as exc:
         with connect(path) as conn:
             conn.execute(
                 "UPDATE artifacts SET status='failed',error=? WHERE id=?",
                 (str(exc), version),
             )
+        if isinstance(exc, QuotaExceeded):
+            raise
         raise error(
             504 if exc.code in {"model_timeout", "tool_timeout"} else 502,
             exc.code,

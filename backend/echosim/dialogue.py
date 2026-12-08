@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .access import audit, error, project_for
 from .artifacts import stage
 from .db import connect
+from .demo_quota import QuotaExceeded
 from .environment import snapshot
 from .mcp_tools import Scope
 from .model import ModelFailure, ask
@@ -229,6 +230,7 @@ def submit(request: Request, project_id: str, run_id: str, body: Question):
                     request_id + "." + key[:12],
                 ),
             )
+    quota_denials = 0
     for key, role in attempts:
         scope = Scope(
             path, project_id, run_id, user["id"], role["id"] if role else None
@@ -246,12 +248,17 @@ def submit(request: Request, project_id: str, run_id: str, body: Question):
                 env["announcement"],
                 request_id + "." + key[:12],
             )
-        except ModelFailure as exc:
+        except (ModelFailure, QuotaExceeded) as exc:
             status, answer, refs, failure = "failed", str(exc), [], exc.code
+            if isinstance(exc, QuotaExceeded):
+                quota_denials += 1
         with connect(path) as conn:
             conn.execute(
                 "UPDATE dialogue_answers SET status=?,text=?,references_json=?,error_code=? WHERE id=?",
                 (status, answer, json.dumps(refs, ensure_ascii=False), failure, key),
             )
+    if quota_denials == len(attempts):
+        audit(request, "dialogue.ask", QuotaExceeded.code, user_id=user["id"], project_id=project_id)
+        raise QuotaExceeded()
     audit(request, "dialogue.ask", "saved", user_id=user["id"], project_id=project_id)
     return discussions(path, project_id, run_id, conversation)[0]
