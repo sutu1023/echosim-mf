@@ -79,6 +79,8 @@ uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base 
 
 ## 证据与外部资源
 
+2026 年 12 月 8 日的图谱摘要发布记录列出公网选边与材料页、真实模型小样、远端 CI，以及两份历史运行在备份恢复前后的回读结果。[图谱摘要与仓库导航公网发布](../reports/2026-12-08-graph-summary-deployment.md)
+
 图谱、原帖、工作台和公网入口的候选提交、远端 CI 与恢复核验由此次发布记录汇总。[本轮工作台发布](../reports/2026-12-07-workspace-release.md) · [打开 EchoSim](https://sutu1023.github.io/echosim-mf/)
 
 2026 年 12 月 7 日增强版的公网新运行、回滚版本、恢复摘要和远端 CI 见[本次发布记录](../reports/2026-12-07-public-release.md)。本地独立验收分项记录了[体验登录](../reports/review-13.md)、[图谱与推演](../reports/review-14.md)和[报告 PDF](../reports/review-15.md)。
