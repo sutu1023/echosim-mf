@@ -1,0 +1,341 @@
+{
+  "implementation": "237b1574f7441ff904dc9626e5c3941d6099db49",
+  "graph_specification": "96aa2658b496f05a6f964514dcf0442e8d107e3a",
+  "live_model": {
+    "input_physical_pages": [
+      "以下为验收用虚构材料。云桥学院开设晨读室，每周一向读者开放。晨读室由读者服务组管理。",
+      "云桥学院委托青禾小组巡检晨读室。青禾小组每周五将巡检表交给读者服务组。"
+    ],
+    "provider_model": "deepseek-flash",
+    "graph_version": "17c2bf814c214d4b8383f2eb08195328",
+    "request_id": "ec9b50b0f31c4f1dafdd98fb07841c83",
+    "calls_utc": [
+      {
+        "result": "success",
+        "elapsed_ms": 1987,
+        "tokens": 652,
+        "provider_id_present": true,
+        "time": "2026-12-08T09:16:13.545Z"
+      },
+      {
+        "result": "success",
+        "elapsed_ms": 2268,
+        "tokens": 1002,
+        "provider_id_present": true,
+        "time": "2026-12-08T09:16:15.816Z"
+      }
+    ],
+    "progress_batches": 1,
+    "nodes": 6,
+    "edges": 8,
+    "items_and_verified_physical_pages": [
+      {
+        "item": "云桥学院",
+        "summary": "云桥学院开设晨读室，每周一向读者开放。云桥学院委托青禾小组巡检晨读室。",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "item": "晨读室",
+        "summary": "晨读室由云桥学院开设，每周一向读者开放，并由读者服务组管理。晨读室是青禾小组受云桥学院委托巡检的场所。",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "item": "读者服务组",
+        "summary": "读者服务组负责管理云桥学院开设的晨读室。读者服务组每周五接收青禾小组提交的巡检表。",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "item": "青禾小组",
+        "summary": "青禾小组受云桥学院委托巡检晨读室，并每周五将巡检表交给读者服务组。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "巡检表",
+        "summary": "巡检表由青禾小组每周五交给读者服务组。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "每周五提交巡检表",
+        "summary": "青禾小组每周五将巡检表交给读者服务组。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "云桥学院 → 开设 → 晨读室",
+        "summary": "云桥学院开设晨读室，每周一向读者开放。",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "item": "读者服务组 → 管理 → 晨读室",
+        "summary": "读者服务组管理晨读室。",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "item": "云桥学院 → 委托巡检 → 青禾小组",
+        "summary": "云桥学院委托青禾小组巡检晨读室。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "青禾小组 → 巡检 → 晨读室",
+        "summary": "青禾小组受云桥学院委托巡检晨读室。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "青禾小组 → 提交巡检表 → 读者服务组",
+        "summary": "青禾小组每周五将巡检表交给读者服务组。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "青禾小组 → 形成并提交 → 巡检表",
+        "summary": "青禾小组每周五将巡检表交给读者服务组。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "读者服务组 → 接收 → 巡检表",
+        "summary": "读者服务组每周五接收青禾小组提交的巡检表。",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "item": "青禾小组 → 执行 → 每周五提交巡检表",
+        "summary": "青禾小组执行每周五提交巡检表的举措。",
+        "pages": [
+          2
+        ]
+      }
+    ],
+    "offline_read_equal": true,
+    "read_only_version_and_call_count_stable": true,
+    "access_statuses": {
+      "anonymous": 401,
+      "other_project": 404,
+      "reviewer_build": 403,
+      "other_version": 404
+    },
+    "browser": {
+      "new_model_ui_read_offline": true,
+      "node": "n1",
+      "edge": "e1",
+      "source_page": 1,
+      "multi_source_buttons": [
+        1,
+        2
+      ]
+    },
+    "label_wording_observation": {
+      "item": "青禾小组 → 形成并提交 → 巡检表",
+      "explicit_source_fact": "青禾小组每周五将巡检表交给读者服务组。",
+      "observation": "材料和摘要正文明确提交，原文未另行说明填表人。"
+    }
+  },
+  "controlled_evidence": {
+    "publication_and_recovery": {
+      "faults": {
+        "other-item": [
+          502,
+          "invalid_source"
+        ],
+        "foreign": [
+          502,
+          "invalid_source"
+        ],
+        "empty": [
+          502,
+          "invalid_output"
+        ],
+        "timeout": [
+          504,
+          "model_timeout"
+        ]
+      },
+      "successful_first_call_count": 2,
+      "progress_batches": 1,
+      "merged_both_node_and_edge_sources": [
+        1,
+        2
+      ],
+      "recovered_and_immutable": true,
+      "equally_named_edge_id": "e1",
+      "old_pages": [
+        1,
+        2
+      ],
+      "new_page": 2,
+      "complete": 2,
+      "failed": 4
+    },
+    "browser_multi_source_and_rebuild": {
+      "checked_every_source_button": {
+        "node": [
+          1,
+          2
+        ],
+        "edge": [
+          1,
+          2
+        ]
+      },
+      "same_version_during_poll": true,
+      "selection_survived": true,
+      "new_version_selection_cleared": true
+    },
+    "complete_wuhan_input": {
+      "mode": "single-source controlled adapter",
+      "pages": 25,
+      "call_rows": 53,
+      "unique_chunks_seen": 53,
+      "progress": {
+        "completed": 27,
+        "total": 27
+      }
+    },
+    "sentence_limits": {
+      "云桥学院": {
+        "text": "云桥学院开设晨读室。云桥学院委托青禾小组巡检晨读室。",
+        "pages": [
+          1,
+          2
+        ],
+        "all_pages": [
+          1,
+          2,
+          3
+        ]
+      },
+      "晨读室": {
+        "text": "云桥学院开设晨读室。晨读室每周一开放。",
+        "pages": [
+          1
+        ],
+        "all_pages": [
+          1
+        ]
+      },
+      "旧图摘编": {
+        "text": "材料图谱将「青禾」归为「组织」。",
+        "pages": [
+          1
+        ]
+      }
+    }
+  },
+  "offline_wuhan_browser": [
+    {
+      "width": 1440,
+      "height": 900,
+      "objects_checked": 675,
+      "distinct_support_chunks": 46,
+      "all_entity_sentence_range": [
+        1,
+        2
+      ],
+      "parallel": {
+        "e1": {
+          "physical_page": 1,
+          "pointer_xy": [
+            841,
+            547
+          ],
+          "card_xywh": [
+            1018,
+            385,
+            337,
+            479
+          ]
+        },
+        "e197": {
+          "physical_page": 14,
+          "pointer_xy": [
+            814,
+            547
+          ],
+          "card_xywh": [
+            1018,
+            385,
+            337,
+            496
+          ]
+        }
+      },
+      "fallback": "e15",
+      "late_and_failed_sources": true,
+      "frozen_edge": "e197",
+      "event": 2,
+      "parent": 1,
+      "stored_artifact_unchanged": true,
+      "model_calls": 0
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "objects_checked": 675,
+      "distinct_support_chunks": 46,
+      "all_entity_sentence_range": [
+        1,
+        2
+      ],
+      "parallel": {
+        "e1": {
+          "physical_page": 1,
+          "pointer_xy": [
+            205,
+            466
+          ],
+          "card_xywh": [
+            8,
+            473,
+            374,
+            363
+          ]
+        },
+        "e197": {
+          "physical_page": 14,
+          "pointer_xy": [
+            184,
+            466
+          ],
+          "card_xywh": [
+            8,
+            473,
+            374,
+            363
+          ]
+        }
+      },
+      "fallback": "e15",
+      "late_and_failed_sources": true,
+      "frozen_edge": "e197",
+      "event": 2,
+      "parent": 1,
+      "stored_artifact_unchanged": true,
+      "model_calls": 0
+    }
+  ]
+}
