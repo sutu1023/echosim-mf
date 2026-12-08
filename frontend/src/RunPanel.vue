@@ -2,13 +2,14 @@
 import EventFeed from './EventFeed.vue'
 import ReplayPanel from './ReplayPanel.vue'
 import RoundPropagation from './RoundPropagation.vue'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { currentTarget, navigate, settleSharedTarget } from './navigation'
 import { pagesBuild, tabSession } from './pagesRuntime'
 import ShareLink from './ShareLink.vue'
-import { api, ApiError, messageOf, type Project } from './api'
+import { api, ApiError, messageOf, type DemoTokenQuota, type Project } from './api'
 
-const props = defineProps<{ project: Project; initialRun?: string }>()
+const props = defineProps<{ project: Project; initialRun?: string; quota?: DemoTokenQuota }>()
+const emit = defineEmits<{ runProgress: [] }>()
 const base = '/projects/' + props.project.id
 type Environment = {
   id: string
@@ -38,6 +39,13 @@ const envs = ref<Environment[]>([]),
   selectedEnv = ref('')
 const runs = ref<Run[]>([]),
   current = ref<Run | null>(null)
+const estimate = computed(() => {
+  const env = envs.value.find(item => item.id === selectedEnv.value)
+  return env ? (env.total_steps ?? env.rounds * 4) * 2100 : 0
+})
+const resumeEstimate = computed(() =>
+  current.value ? (current.value.total_steps - current.value.completed_steps) * 2100 : 0,
+)
 const busy = ref(false),
   problem = ref('')
 const keyStorage = pagesBuild
@@ -55,6 +63,7 @@ async function reveal(id: string, revision: number) {
   try {
     const run = await api<Run>(base + '/runs/' + id)
     if (revision === selectionRevision && selectedRun.value === id) {
+      if (props.quota && run.run_id !== props.project.demo_run_id) emit('runProgress')
       current.value = run
       settleSharedTarget(props.project.id, id)
     }
@@ -175,12 +184,17 @@ onUnmounted(() => {
           </option>
         </select></label
       >
-      <button class="primary" :disabled="busy || !selectedEnv">
+      <button class="primary" :disabled="busy || !selectedEnv || quota?.remaining === 0">
         {{
           busy ? '正在提交…' : project.demo_run_id ? '启动新的推演' : '启动推演'
         }}
       </button>
     </form>
+    <p v-if="quota && project.role === 'analyst' && estimate" class="panel-note">
+      本场推演预计使用 {{ estimate.toLocaleString('zh-CN') }} token。
+      <span v-if="quota.remaining === 0">{{ quota.reserved ? '可用额度已被进行中的请求预留，结算后可再试。' : '体验额度已用尽，可继续查看已有结果。' }}</span>
+      <span v-else-if="quota.remaining < estimate">剩余额度低于估算，本场推演可能中途停止。</span>
+    </p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <div v-if="runs.length" class="run-overview">
       <label class="history-selector">历史运行
@@ -209,8 +223,14 @@ onUnmounted(() => {
         :value="current.completed_steps"
       ></progress>
       <p v-if="current.error" class="error">{{ current.error }}</p>
+      <p v-if="quota && current.status === 'failed' && project.role === 'analyst'" class="panel-note">
+        恢复剩余 {{ current.total_steps - current.completed_steps }} 个决策预计使用 {{ resumeEstimate.toLocaleString('zh-CN') }} token。
+        <span v-if="quota.remaining === 0">{{ quota.reserved ? '可用额度正被预留，结算后可再试。' : '体验额度已用尽。' }}</span>
+        <span v-else-if="quota.remaining < resumeEstimate">剩余额度低于估算，恢复后可能再次停止。</span>
+      </p>
       <button
         v-if="current.status === 'failed' && project.role === 'analyst'"
+        :disabled="quota?.remaining === 0"
         @click="retry"
       >
         从检查点重试

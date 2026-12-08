@@ -5,9 +5,10 @@ from pydantic import BaseModel, Field
 
 from .access import audit, error, project_for
 from .db import connect
+from .demo_quota import check_queue_balance
 
 router = APIRouter(prefix="/api/v1/projects/{project_id}/runs")
-COLUMNS = "id AS run_id,project_id,environment_id,status,rounds,completed_steps,total_steps,error,created_at,updated_at"
+COLUMNS = "id AS run_id,project_id,environment_id,status,rounds,completed_steps,total_steps,error,error_code,created_at,updated_at"
 
 
 class StartRun(BaseModel):
@@ -54,6 +55,7 @@ def enqueue(path, project, snapshot_id, key, hook):
                 raise error(409, "idempotency_conflict", "该幂等键已用于其他环境快照。")
             return previous["id"], "duplicate"
         check_demo_capacity(conn, project)
+        check_queue_balance(conn, project)
         run_id = uuid4().hex
         rounds = environment["rounds"]
         conn.execute(

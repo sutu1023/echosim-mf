@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import connect, database_path, health_failure_reason, initialize
+from .demo_quota import QuotaExceeded
 from .observability import log_event, request_log
 from .projects import router as project_router
 from .demo import router as demo_router
@@ -62,6 +63,9 @@ def create_app(db_path: Path | None = None, *, model=None):
         # Validation errors may include an entire submitted password or model prompt.
         return JSONResponse({"detail": {"code": "invalid_input", "message": "输入格式不正确。"}}, status_code=422)
 
+    @api.exception_handler(QuotaExceeded)
+    async def quota_exceeded(request: Request, exc: QuotaExceeded):
+        return JSONResponse({"detail": {"code": exc.code, "message": str(exc)}}, status_code=429)
 
     @api.get("/health")
     def health(request: Request):

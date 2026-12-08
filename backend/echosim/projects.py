@@ -7,6 +7,7 @@ from typing import Annotated
 
 from .access import COOKIE, audit, authenticate, error, project_for, secure_cookie, set_session, token_hash, user_for
 from .db import connect
+from .demo_quota import balance
 
 router = APIRouter(prefix="/api/v1")
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -95,6 +96,9 @@ def create(body: ProjectName, request: Request):
 def detail(request: Request, project_id: str):
     user, project = project_for(request, project_id, "project.read")
     audit(request, "project.read", "success", user_id=user["id"], project_id=project_id)
+    if project.get("demo_run_id"):
+        with connect(request.app.state.db_path) as conn:
+            project["demo_token_quota"] = balance(conn, project_id)
     return project
 
 
@@ -103,6 +107,8 @@ def rename(request: Request, project_id: str, body: ProjectName):
     user, project = project_for(request, project_id, "project.rename", write=True)
     with connect(request.app.state.db_path) as conn:
         conn.execute("UPDATE projects SET name=? WHERE id=?", (body.name, project_id))
+        if project.get("demo_run_id"):
+            project["demo_token_quota"] = balance(conn, project_id)
     audit(request, "project.rename", "success", user_id=user["id"], project_id=project_id)
     return {**project, "name": body.name}
 

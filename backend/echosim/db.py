@@ -1,7 +1,10 @@
 import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from pathlib import Path
+
+from .demo_quota import settle_expired
 
 
 def database_path() -> Path:
@@ -23,10 +26,26 @@ def connect(path: Path):
 def initialize(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with connect(path) as conn:
-        conn.execute("PRAGMA journal_mode=WAL")
+        # SQLite can report BUSY immediately while a second startup also switches to WAL.
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                conn.execute("PRAGMA journal_mode=WAL")
+                break
+            except sqlite3.OperationalError as exc:
+                if (exc.sqlite_errorcode & 255) != sqlite3.SQLITE_BUSY or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
         conn.execute("CREATE TABLE IF NOT EXISTS runtime_meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
         conn.executescript(Path(__file__).with_name("schema.sql").read_text())
-        conn.execute("INSERT OR IGNORE INTO runtime_meta VALUES ('schema', '1')")
+        conn.execute("BEGIN IMMEDIATE")
+        if not any(row["name"] == "error_code" for row in conn.execute("PRAGMA table_info(runs)")):
+            conn.execute("ALTER TABLE runs ADD COLUMN error_code TEXT")
+        settle_expired(conn)
+        conn.execute(
+            """INSERT INTO runtime_meta VALUES ('schema', '2')
+               ON CONFLICT(name) DO UPDATE SET value=excluded.value WHERE runtime_meta.value='1'"""
+        )
 
 
 def health_failure_reason(error: sqlite3.Error) -> str:

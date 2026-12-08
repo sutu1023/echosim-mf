@@ -1,6 +1,7 @@
 import { apiOrigin, pagesBuild, tabSession } from './pagesRuntime'
 
 export type Role = 'analyst' | 'reviewer'
+export type DemoTokenQuota = { limit: number; used: number; reserved: number; remaining: number }
 export type User = {
   id: string
   username: string
@@ -15,6 +16,7 @@ export type Project = {
   created_at: string
   role: Role
   demo_run_id?: string
+  demo_token_quota?: DemoTokenQuota
 }
 
 export function roleName(role: Role) {
@@ -43,12 +45,23 @@ export async function request(path: string, options: Options = {}): Promise<Resp
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(options.body)
   }
-  const response = await fetch(apiOrigin + '/api/v1' + path, {
-    method: options.method || 'GET',
-    headers,
-    body,
-    credentials: pagesBuild ? 'omit' : 'same-origin',
-  })
+  const projectId = (options.method === 'POST' || options.method === 'PATCH')
+    ? /^\/projects\/([^/]+)/.exec(path)?.[1] : undefined
+  function notifyWrite(started: boolean) {
+    if (projectId) window.dispatchEvent(new CustomEvent('project-write', { detail: { projectId, started } }))
+  }
+  notifyWrite(true)
+  let response: Response
+  try {
+    response = await fetch(apiOrigin + '/api/v1' + path, {
+      method: options.method || 'GET',
+      headers,
+      body,
+      credentials: pagesBuild ? 'omit' : 'same-origin',
+    })
+  } finally {
+    notifyWrite(false)
+  }
   if (pagesBuild && token && token !== tabSession()?.token) {
     throw new ApiError(401, '本标签的登录身份已更改。')
   }
