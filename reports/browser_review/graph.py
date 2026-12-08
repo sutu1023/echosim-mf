@@ -90,14 +90,15 @@ def check_polling_selection(page, project, snapshot, hub):
     page.route(url, stage_response)
     try:
         stage(page, "图谱构建")
-        graph = page.locator(".network-map")
+        panel = page.locator("section.panel").filter(has=page.get_by_role("heading", name="材料关系图谱", exact=True))
+        graph = panel.locator(".network-map")
         choose = graph.get_by_label("定位实体")
         choose.select_option(hub["id"])
         card = check_summary(page, graph, project, hub)
         with page.expect_response(url) as poll:
             pass
         progress = poll.value.json()["progress"]
-        expect(page.get_by_role("status")).to_contain_text(f"{progress['completed']} / 27")
+        expect(panel.get_by_role("status")).to_have_text(f"已抽取 {progress['completed']} / 27 批片段")
         expect(card).to_have_attribute("data-selection-id", hub["id"])
         expect(choose).to_have_value(hub["id"])
         published = True
