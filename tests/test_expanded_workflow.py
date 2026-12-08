@@ -34,6 +34,8 @@ class ExpandedModel(Decisions):
                     edges.append(
                         {"from": "u", "to": key, "label": "讨论", "source": alias}
                     )
+            for item in [*nodes, *edges]:
+                item["summary"] = {"text": "这份材料讨论学校治理和公众评价。", "source_ids": [item["source"]]}
             return Reply({"nodes": nodes, "edges": edges})
         if purpose == "cast":
             return Reply(
@@ -77,11 +79,12 @@ def test_expanded_profiles_schedule_and_threads(tmp_path):
         assert (
             data["coverage"]["pages"] == 25
             and len(set(data["coverage"]["chunk_ids"])) == 53
+            and data["coverage"]["batches"] == 27
         )
         assert len(data["nodes"]) >= 100
         assert (
             len(next(n for n in data["nodes"] if n["label"] == "武汉大学")["sources"])
-            == 27
+            == data["coverage"]["chunks"]
         )
         for profile, rounds, slots, actors in [("quick", 2, 2, 6), ("full", 40, 4, 50)]:
             env = client.post(base + "/environments", json={"profile": profile}).json()

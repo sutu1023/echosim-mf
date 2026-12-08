@@ -16,6 +16,11 @@ export interface Stage<T> {
   model: string | null
   content: T | null
 }
+export interface GraphSummary {
+  text: string
+  method: 'model' | 'extractive'
+  source_ids: string[]
+}
 export interface GraphNode {
   id: string
   label: string
@@ -23,6 +28,7 @@ export interface GraphNode {
   source: Citation
   sources?: Citation[]
   aliases?: string[]
+  summary: GraphSummary
 }
 export interface GraphEdge {
   id: string
@@ -31,6 +37,7 @@ export interface GraphEdge {
   label: string
   source: Citation
   sources?: Citation[]
+  summary: GraphSummary
 }
 export interface Graph {
   nodes: GraphNode[]

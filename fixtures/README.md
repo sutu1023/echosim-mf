@@ -2,6 +2,8 @@
 
 案例使用 MiroFish 在线演示提供的 25 页 PDF。来源地址、文件大小和 SHA-256 固定在 [材料清单](wuhan-reputation.json)。原始材料用于提供背景，撤销公告作为假设事件输入。[官方演示](https://666ghj.github.io/mirofish-demo/)
 
+## 准备与检索案例
+
 在仓库根目录运行以下命令，从官方来源取得材料并校验指纹。已有原始 PDF 时，第二种写法可离线准备同一份缓存。
 
 ```sh
@@ -10,6 +12,10 @@ python3 scripts/fetch_case.py --source "/path/to/original.pdf"
 ```
 
 缓存位于 `fixtures/wuhan-reputation.pdf`，由工作台的内置案例入口读取。指纹核对通过后才原子替换缓存。
+
+`make up` 构建镜像时校验官方案例，`make test` 自动准备同一份材料。在项目工作台选择「载入武大案例」或「上传 PDF」，系统按原始文件指纹在当前项目内去重，提取物理页与带标识的片段。每份上传的 PDF 应有文本层，大小最多 10 MiB、页数最多 250 页。
+
+使用获授权的身份检索「校方作出处分的时间线」，前三条命中应含物理第 7 页。打开命中可核对页码及片段，点击文件名可查看完整 PDF。项目分析员可以上传，获授权的复核员可以检索及阅读。项目 API 下的 `/documents`、`/evidence/search` 和 `/documents/{document_id}/pages/{page}` 分别提供文档、搜索和物理页入口。[材料接口](../backend/echosim/evidence_api.py)
 
 ## 可回放的真实推演
 

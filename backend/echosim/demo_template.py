@@ -12,6 +12,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .evidence import FIXTURES, official_case, read_pdf, split_page, tokenize
+from .graph_summaries import sentence_parts
 from .simulation import PLATFORM_ACTIONS
 
 TEMPLATE = "wuhan-demo-v1.json.gz"
@@ -72,15 +73,18 @@ def portable_content(kind, content):
     if kind == "graph":
         result = {}
         for key, fields in (
-            ("nodes", ("id", "label", "kind", "aliases")),
+            ("nodes", ("id", "label", "kind")),
             ("edges", ("id", "from", "to", "label")),
         ):
             result[key] = [
                 {
                     **select_columns(item, fields),
+                    **({"aliases": item["aliases"]} if key == "nodes" and "aliases" in item else {}),
+                    **({"summary": select_columns(item["summary"], ("text", "method", "source_ids"))}
+                       if "summary" in item else {}),
                     "source": select_columns(item["source"], SOURCE_FIELDS),
                     "sources": [
-                        select_columns(ref, SOURCE_FIELDS) for ref in item["sources"]
+                        select_columns(ref, SOURCE_FIELDS) for ref in item.get("sources", [item["source"]])
                     ],
                 }
                 for item in content[key]
@@ -287,8 +291,18 @@ def validate(sample, source):
     )
     require(len(graph["nodes"]) == len(nodes) and len(nodes) >= 100)
     for item in graph["nodes"] + graph["edges"]:
-        for ref in [item["source"], *item.get("sources", [])]:
+        refs = [item["source"], *item.get("sources", [])]
+        for ref in refs:
             citation(ref)
+        if "summary" in item:
+            summary = item["summary"]
+            require(isinstance(summary, dict) and summary.get("method") in ("model", "extractive"))
+            require(isinstance(summary.get("text"), str) and bool(summary["text"].strip()))
+            if "kind" in item:
+                require(1 <= len(sentence_parts(summary["text"])) <= 2)
+            ids = summary.get("source_ids")
+            allowed = {ref["id"] for ref in refs}
+            require(isinstance(ids, list) and bool(ids) and all(isinstance(i, str) and i in allowed for i in ids))
     require(
         all(
             e["from"] in nodes and e["to"] in nodes and e["from"] != e["to"]

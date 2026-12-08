@@ -1,6 +1,55 @@
-# 公网 HTTPS 部署
+# EchoSim 部署与运维
 
 本地开发继续使用根目录的 `make up`。公网部署使用同一应用镜像和 SQLite 数据卷，由 Caddy 接收 80、443 端口的流量。登录会话启用 Secure、HttpOnly 与 SameSite=Strict。
+
+## 本地开发与模型配置
+
+在仓库根目录执行 `make up`。Compose 默认以 `echosim-mf` 为项目名，绑定 `127.0.0.1:8097` 并启动 app 和 worker。可在 `.env` 中设置 `ECHOSIM_PORT`，独立实例还要设置 `COMPOSE_PROJECT_NAME`。两项配置在后续启动和停止时沿用。运行 `docker compose logs app` 可查看服务日志。
+
+两项服务共享 `app-data` 卷中的 `/var/lib/echosim/echosim.sqlite3`。新构图、生成环境和推演使用服务端配置 `LLM_BASE_URL`、`LLM_MODEL_NAME`、`LLM_API_KEY`，模型须提供 Chat Completions。可选 `LLM_TIMEOUT_SECONDS` 配置请求超时。将这些值注入 app 与 worker 的私有环境。模型离线时仍可阅读已保存的图谱、材料及报告。
+
+在开发机直接运行需要 Node 22、Make、uv、Python 3.12、OpenSpec 1.14.3。报告 PDF 依赖 Pango 和中文字体。Debian/Ubuntu 可安装 `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-cjk`，macOS 可安装 `brew install pango font-noto-sans-cjk-sc`。Make 在 macOS 自动设置 Homebrew 动态库目录，直接启动开发进程时先执行 `export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"`。
+
+先运行 `make web` 和 `make test` 准备前端构建、案例与后端依赖，再分别在两个终端启动 API 和 worker。两个进程须使用同一 `ECHOSIM_DB_PATH` 及模型环境。
+
+```sh
+uv run --frozen --python 3.12 uvicorn --app-dir backend echosim.app:app --host 127.0.0.1 --port 8097 --no-access-log
+PYTHONPATH=backend uv run --frozen --python 3.12 python -m echosim.worker
+```
+
+## 账号与项目
+
+预置案例的两种体验身份共用该浏览器专属项目。要创建正式账号，在管理员终端执行下列命令，并在提示时输入至少 10 个字符的口令。分析员登录后选择「新建项目」，在项目页点「授权复核员」，输入已有的复核员账号即可授予项目只读权限。独立项目可使用另一分析员账号。
+
+```sh
+docker compose exec app python -m echosim.manage create-user --username analyst --display-name 分析员 --role analyst
+docker compose exec app python -m echosim.manage create-user --username reviewer --display-name 复核员 --role reviewer
+```
+
+在本机可用 `PYTHONPATH=backend uv run --frozen --python 3.12 python -m echosim.manage create-user` 搭配相同的账号参数。受保护的自动化部署可通过 `--password-stdin` 接收密钥管道输入。注销会撤销服务端会话。公网 HTTPS 环境设置 `ECHOSIM_SECURE_COOKIES=true`，本地回环 HTTP 使用默认配置。
+
+## 在线备份与隔离恢复
+
+运行中的 app 可通过 SQLite 在线备份接口读取包含 WAL 已提交事务的一致快照。原始 PDF、项目、账号、会话、事件与报告均在库中。为每次演练选择新的备份和恢复文件名，并将它们保存在受控目录。
+
+```sh
+docker compose exec -T app python -m echosim.backup backup --output /var/lib/echosim/snapshots/release.sqlite3
+docker compose exec -T app python -m echosim.backup restore --source /var/lib/echosim/snapshots/release.sqlite3 --output /var/lib/echosim/rehearsal/restored.sqlite3
+```
+
+备份默认读取 `ECHOSIM_DB_PATH`，`--source` 可选择其他本机数据库。成功输出的 JSON 包含字节数、SHA-256、`integrity_check` 和外键异常数。恢复副本可在独立端口启动，下面的路径指向已安全复制到开发机的恢复文件。
+
+```sh
+ECHOSIM_DB_PATH=/私有目录/restored.sqlite3 PYTHONPATH=backend uv run --frozen --python 3.12 uvicorn echosim.app:app --host 127.0.0.1 --port 8098 --no-access-log
+```
+
+用同一获授权复核员分别读取在线服务和隔离服务。将 `ECHOSIM_ORIGIN`、`PROJECT_ID`、`RUN_ID` 替换为受测服务、项目与已完成运行的实际值。工具从终端提示读取口令，核对原 PDF、物理页、事件、报告、引用与对话。[回读工具](verify_readback.py)
+
+```sh
+python3 ops/verify_readback.py --base-url "$ECHOSIM_ORIGIN" --project "$PROJECT_ID" --run "$RUN_ID" --username reviewer > live.json
+python3 ops/verify_readback.py --base-url http://127.0.0.1:8098 --project "$PROJECT_ID" --run "$RUN_ID" --username reviewer > restored.json
+diff -u live.json restored.json
+```
 
 ## 准备候选镜像
 
@@ -48,7 +97,7 @@ docker compose -p echosim-mf -f compose.yaml -f ops/compose.public.yaml ps
 curl --noproxy '*' -fsS http://127.0.0.1:8097/health
 ```
 
-从外网用实际 IP 验证 `http://<IP>/health` 重定向到 HTTPS，`https://<IP>/health` 返回 200。浏览器打开应用后，依次验证登录、读写权限与原 PDF 回查。账号创建使用根 README 中的管理命令，口令从终端提示或标准输入传入。部署复测记录位于 `reports/`。
+从外网用实际 IP 验证 `http://<IP>/health` 重定向到 HTTPS，`https://<IP>/health` 返回 200。浏览器打开应用后，依次验证登录、读写权限与原 PDF 回查。按本页步骤配置正式身份，部署复测记录位于 `reports/`。[账号与项目](#账号与项目)
 
 ## GitHub Pages 入口
 

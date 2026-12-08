@@ -30,7 +30,8 @@ def main():
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=args.channel)
-        context = browser.new_context(viewport={"width": args.width, "height": 844 if args.width == 390 else 900}, locale="zh-CN")
+        context = browser.new_context(viewport={"width": args.width, "height": 844 if args.width == 390 else 900},
+                                      has_touch=args.width == 390 and args.case == "graph", locale="zh-CN")
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))

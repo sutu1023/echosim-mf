@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+import json
 from threading import Barrier
 
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from echosim import demo
 from echosim.access import COOKIE, provision_user
 from echosim.app import create_app
 from echosim.db import connect
-from echosim.demo_template import MANIFEST, TEMPLATE
+from echosim.demo_template import MANIFEST, TEMPLATE, original, portable_content, read_template, validate
 from echosim.evidence import FIXTURES
 
 
@@ -36,6 +37,76 @@ def snapshot_counts(path):
             name: conn.execute("SELECT count(*) FROM " + name).fetchone()[0]
             for name in tables
         }
+
+
+def test_grf_011_012_read_legacy_frozen_graph_without_rewriting_it(tmp_path):
+    path = tmp_path / "historic.db"
+    with TestClient(create_app(path)) as reader, TestClient(create_app(path)) as outsider:
+        project = enter(reader, "reviewer")["project_id"]
+        base = "/api/v1/projects/" + project + "/graph"
+        first = reader.get(base).json()
+        frozen = base + "/" + first["version_id"]
+        assert outsider.get(frozen).status_code == 401
+        enter(outsider, "analyst")
+        assert outsider.get(frozen).status_code == 404
+        calls = snapshot_counts(path)["model_calls"]
+        with connect(path) as conn:
+            params = (first["version_id"],)
+            query = "SELECT content FROM artifacts WHERE id=?"
+            saved = conn.execute(query, params).fetchone()[0]
+            old = json.loads(saved)
+            assert all("summary" not in obj for obj in old["nodes"] + old["edges"])
+            # An unrelated new version has a term that cannot be found in its cited chunk.
+            lone = dict(old["nodes"][0], label="稀有旧称", aliases=[])
+            lone.pop("sources")
+            newer = {"nodes": [lone], "edges": []}
+            conn.execute(
+                """INSERT INTO artifacts(id,project_id,kind,scope,status,model,request_id,content)
+                   VALUES ('later',?,'graph','','complete','historic','later',?)""",
+                (project, json.dumps(newer)),
+            )
+        latest = reader.get(base).json()
+        only = latest["content"]["nodes"][0]
+        assert only["summary"] == {
+            "text": f"材料图谱将「稀有旧称」归为「{lone['kind']}」。",
+            "method": "extractive", "source_ids": [lone["source"]["id"]],
+        }
+        assert reader.get(frozen).json() == first["content"]
+        by_id = {edge["id"]: edge for edge in first["content"]["edges"]}
+        for key, page, phrase in [("e1", 1, "周期性断裂"), ("e197", 14, "双刃剑")]:
+            edge = by_id[key]
+            summary = edge["summary"]
+            ref = edge["source"]
+            assert summary["method"] == "extractive" and phrase in summary["text"] and "声望悖论" in summary["text"]
+            assert summary["source_ids"] == [ref["id"]] and ref["page"] == page
+            source_url = f"/api/v1/projects/{project}/evidence/chunks/{ref['id']}"
+            assert reader.get(source_url).json()["page"] == page and outsider.get(source_url).status_code == 404
+        with connect(path) as conn:
+            assert conn.execute(query, params).fetchone()[0] == saved
+        assert snapshot_counts(path)["model_calls"] == calls == 0
+
+
+def test_grf_012_new_template_keeps_only_item_summary_sources():
+    import pytest
+
+    sample = read_template()
+    graph = sample["graph"]["content"]
+    edge = graph["edges"][0]
+    body = {"text": "材料提到大学声誉面临的评价。", "method": "model", "source_ids": [edge["source"]["id"]]}
+    edge["summary"] = {**body, "private_extra": "ignored"}
+    portable = portable_content("graph", graph)
+    assert portable["edges"][0]["summary"] == body
+    sample["graph"]["content"] = portable
+    validate(sample, original())
+    node = portable["nodes"][0]
+    node["summary"] = {"text": "材料涉及高校声誉。材料讨论媒体议题。材料提供读者反馈。",
+                       "method": "model", "source_ids": [node["source"]["id"]]}
+    with pytest.raises(ValueError):
+        validate(sample, original())
+    del node["summary"]
+    portable["edges"][0]["summary"]["source_ids"] = [graph["edges"][-1]["source"]["id"]]
+    with pytest.raises(ValueError):
+        validate(sample, original())
 
 
 def test_acc_007_008_009_roles_private_recording_and_offline_pdf(tmp_path, monkeypatch):
