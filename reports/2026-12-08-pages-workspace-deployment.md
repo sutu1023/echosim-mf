@@ -17,6 +17,7 @@
 ## 验证与恢复
 
 - 候选的 `make check` 完成生产构建、33 个 Python 测试、10 个前端定向测试，以及归档前的 14 项 OpenSpec 严格校验。`make check-security` 的密钥、npm 与 Python 依赖检查通过。受保护的 CI 在两个独立站点执行真实 Chrome 浏览器流程，覆盖桌面和手机尺寸，并实测第三方 Cookie 已被阻止。[兼容候选 CI](https://github.com/sutu1023/echosim-mf/actions/runs/48046863402) · [最后一项分享修复 CI](https://github.com/sutu1023/echosim-mf/actions/runs/48049443936) · [已发布主干 CI](https://github.com/sutu1023/echosim-mf/actions/runs/48050059135)
+- 归档后的本地门禁通过 13 项主规约。远端归档检查首次执行开发回归时，脚本提前读取了仍为空白页的授权弹窗地址。`119152d` 在回归脚本中等待 `/auth/workspace` 导航完成后再读取来源，并以延迟打开的弹窗重现了该时序。[失败作业](https://github.com/sutu1023/echosim-mf/actions/runs/48051681216) · [修复后的归档检查](https://github.com/sutu1023/echosim-mf/pull/12/checks)
 - 隔离环境的 WebKit 26.0 使用 iPhone 13 视口从 Pages 授权，刷新恢复原案例。分析员从工作台创建新运行，得到 202，再次刷新后读到刚创建的同一运行。线上业务复核使用已有真实模型历史，未另行启动付费推演。
 - 对同一份 320 事件快照，在本机回环隔离 API 用 20 个客户端分别连续读取运行状态 60 秒。原 Cookie 会话为每秒 626.53 次、P95 83.82 毫秒。Pages 授权会话为每秒 620.96 次、P95 90.74 毫秒。两组均为零错误，标签会话查询命中 token 摘要的唯一索引。
 
