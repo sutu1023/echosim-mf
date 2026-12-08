@@ -172,7 +172,9 @@ def full_read(page, sites, project, run):
     assert_run(page, sites, run)
     page.reload()
     assert_run(page, sites, run)
-    stage(page, "研判报告")
+    with page.expect_response(base + "/runs/" + run + "/report") as recorded:
+        stage(page, "研判报告")
+    sections = recorded.value.json()["content"]["sections"]
     report = page.locator(".report-document")
     expect(report).to_be_visible()
     expect(page).to_have_url(sites.pages)
@@ -201,6 +203,9 @@ def full_read(page, sites, project, run):
     require(len(pdf.pages) >= 3, "下载件不完整")
     text = "".join("".join(p.extract_text().split()) for p in pdf.pages)
     require(all(t in text for t in titles), "整份 PDF 章节不全")
+    for section in sections:
+        normalized = "".join(section["text"].split())
+        require(bool(normalized) and normalized[:22] in text, "下载的报告缺少章节正文")
     stage(page, "材料来源")
     reader = page.locator(".reader")
     expect(reader).to_be_visible()
@@ -487,15 +492,31 @@ def public_reader(browser, credentials, legacy=True):
             selected.close()
         require(len(set(statuses.values())) == 1, "同一正式账号在不同入口收到不同权限判定")
         authorized = reusable_session(context, sites, *AUTHORIZED)
+        if legacy:
+            known, historical = AUTHORIZED
+            for target in (sites.service + "/#/projects/" + known, sites.original(known, historical)):
+                tab = new_tab(context)
+                open_target(tab, sites, target)
+                authorize(tab, sites)
+                if "/runs/" in target:
+                    assert_run(tab, sites, historical)
+                else:
+                    expect(tab.locator(".reader")).to_be_visible()
+                    copy_link(tab, sites, "复制项目链接", sites.share(known))
+                tab.close()
         home.get_by_role("button", name="退出登录").click()
         expect(home.get_by_role("button", name=LOGIN, exact=True)).to_be_visible()
-        return {**authorized, "requested_project_status": statuses}
+        return {
+            **authorized,
+            "requested_project_status": statuses,
+            "authorized_old_ip_project_and_run": legacy,
+        }
     finally:
         context.close()
 
 
-def public_after_release(browser, existing_visitor, old_fragment, credentials):
-    """Continue the same pre-upgrade browser's own visitor and check an authorized formal account."""
+def verify_public_visitor(existing_visitor, old_fragment):
+    """Continue an operator's own pre-upgrade browser and compare its original project and run."""
     sites = Sites(PAGES, SERVICE)
     _, project, _, run = old_fragment.strip("/").split("/")
     verify_cookie_policy(existing_visitor)
@@ -507,30 +528,13 @@ def public_after_release(browser, existing_visitor, old_fragment, credentials):
     allow_clipboard(existing_visitor, sites)
     copy_link(guest, sites, "复制项目链接", sites.share(project))
     copy_link(guest, sites, "复制运行链接", sites.share(project, run))
-    print(
-        json.dumps(
-            {
-                "preupgrade_visitor_reused_project_and_run": True,
-                "role": "analyst",
-                "canonical": guest.url,
-                "viewport": PHONE,
-            },
-            ensure_ascii=False,
-        ),
-        flush=True,
-    )
-    result = public_reader(browser, credentials)
-    print(
-        json.dumps(
-            {
-                "public": result,
-                "browser": browser.version,
-                "tested_at": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds"),
-            },
-            ensure_ascii=False,
-        ),
-        flush=True,
-    )
+    return {
+        "same_project": True,
+        "same_run": True,
+        "role": "analyst",
+        "canonical": guest.url,
+        "viewport": PHONE,
+    }
 
 
 def main():
@@ -570,7 +574,16 @@ def main():
                 else {"username": input("复核员账号：").strip(), "password": getpass("复核员口令：")}
             )
             result = public_reader(browser, account, legacy=not args.pages_only)
-        print(json.dumps({"browser": browser.version, **result}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "browser": browser.version,
+                    "tested_at": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds"),
+                    **result,
+                },
+                ensure_ascii=False,
+            )
+        )
         browser.close()
 
 

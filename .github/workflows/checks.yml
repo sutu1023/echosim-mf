@@ -58,6 +58,8 @@ jobs:
           uv run --python 3.12 --script reports/browser_review/pages_workspace.py \
             --pages "$ECHOSIM_PAGES_URL" --service "$ECHOSIM_PUBLIC_ORIGIN" \
             --local-db "$ECHOSIM_DB_PATH" --channel chrome
+          uv run --no-project --python 3.12 --with playwright==1.58.0 python \
+            frontend/tests/workspace_urls.py --pages "$ECHOSIM_PAGES_URL" --channel chrome
   security:
     name: EchoSim security
     runs-on: ubuntu-latest
