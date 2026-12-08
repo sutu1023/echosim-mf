@@ -10,6 +10,7 @@ def confirm(page, label):
     with page.expect_popup() as opening:
         page.get_by_role("button", name=label, exact=True).click()
     popup = opening.value
+    popup.wait_for_url(re.compile(r"^https?://[^/?#]+/auth/workspace$"), wait_until="commit")
     origin = urlsplit(popup.url)
     popup.get_by_role("button", name="授权并返回工作台", exact=True).click()
     return origin.scheme + "://" + origin.netloc
