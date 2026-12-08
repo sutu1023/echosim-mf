@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { api, messageOf, type Project } from './api'
+import PdfLink from './PdfLink.vue'
 
 interface DocumentInfo {
   id: string
@@ -220,19 +221,7 @@ onMounted(refresh)
           <strong
             >第 {{ source.page }} 页 / 共 {{ source.page_count }} 页</strong
           >
-          <a
-            :href="
-              '/api/v1' +
-              base +
-              '/documents/' +
-              source.document_id +
-              '/pdf#page=' +
-              source.page
-            "
-            target="_blank"
-            rel="noopener"
-            >查看 PDF ↗</a
-          >
+          <PdfLink :project-id="project.id" :document-id="source.document_id" :filename="source.filename" :page="source.page">查看 PDF ↗</PdfLink>
         </header>
         <p>{{ source.text || '本页没有可提取文字。' }}</p>
       </article>

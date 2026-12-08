@@ -36,6 +36,28 @@ jobs:
             done
           done
           uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base "$base_url" --channel chrome
+      - name: Check Pages routing and authorization across two sites
+        shell: bash
+        run: |
+          export PYTHONPATH=backend
+          export ECHOSIM_DB_PATH="$RUNNER_TEMP/echosim-pages.sqlite3"
+          export ECHOSIM_PUBLIC_ORIGIN=http://127.0.0.1:8097
+          export ECHOSIM_PAGES_URL=http://localhost:4173/echosim-mf/
+          VITE_API_ORIGIN="$ECHOSIM_PUBLIC_ORIGIN" npm run build:pages --prefix frontend
+          pages_dir="$RUNNER_TEMP/echosim-pages"
+          mkdir -p "$pages_dir"
+          ln -s "$GITHUB_WORKSPACE/frontend/dist-pages" "$pages_dir/echosim-mf"
+          .venv/bin/uvicorn echosim.app:app --host 127.0.0.1 --port 8097 --no-access-log > "$RUNNER_TEMP/echosim-pages-api.log" 2>&1 &
+          api_pid=$!
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$pages_dir" > "$RUNNER_TEMP/echosim-pages-web.log" 2>&1 &
+          pages_pid=$!
+          trap 'kill "$api_pid" "$pages_pid" 2>/dev/null || true' EXIT
+          for url in "$ECHOSIM_PUBLIC_ORIGIN/health" "$ECHOSIM_PAGES_URL"; do
+            curl --retry 20 --retry-connrefused --retry-delay 1 -fsS "$url" -o /dev/null
+          done
+          uv run --python 3.12 --script reports/browser_review/pages_workspace.py \
+            --pages "$ECHOSIM_PAGES_URL" --service "$ECHOSIM_PUBLIC_ORIGIN" \
+            --local-db "$ECHOSIM_DB_PATH" --channel chrome
   security:
     name: EchoSim security
     runs-on: ubuntu-latest

@@ -2,11 +2,11 @@ import os
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import connect, database_path, health_failure_reason, initialize
@@ -21,6 +21,7 @@ from .events_api import router as event_router
 from .report import router as report_router
 from .dialogue import router as dialogue_router
 from .model import ChatModel
+from .workspace_auth import pages_settings, router as workspace_router
 
 
 def create_app(db_path: Path | None = None, *, model=None):
@@ -35,22 +36,25 @@ def create_app(db_path: Path | None = None, *, model=None):
     api.state.db_path = path
     api.state.enqueue_hook = None
     api.state.model = model if model is not None else ChatModel()
+    api.state.pages_url, api.state.pages_origin = pages_settings()
     @api.middleware("http")
     async def same_origin_writes(request: Request, call_next):
         origin = request.headers.get("origin")
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and origin:
-            configured = os.getenv("ECHOSIM_PUBLIC_ORIGIN")
-            try:
-                same_origin = origin == configured if configured else urlsplit(origin).netloc == request.url.netloc
-            except ValueError:
-                same_origin = False
-            if not same_origin:
-                return JSONResponse({"detail": {"code": "origin_rejected", "message": "请求来源无效。"}}, status_code=403)
+        path = request.url.path
+        request.state.api_origin = os.getenv("ECHOSIM_PUBLIC_ORIGIN") or str(request.base_url).rstrip("/")
+        if origin and path.startswith("/api/") and origin != request.state.api_origin:
+            pages = origin == api.state.pages_origin
+            allowed_auth = {"/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/workspace/token"}
+            if not pages or (path.startswith("/api/v1/auth/") and path not in allowed_auth):
+                return JSONResponse({"detail": {"code": "origin_rejected", "message": "请求来源无效。"}},
+                                    status_code=403, headers={"Cache-Control": "no-store"})
         response = await call_next(request)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    api.add_middleware(CORSMiddleware, allow_origins=[api.state.pages_origin],
+                       allow_methods=["GET", "HEAD", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
     api.middleware("http")(request_log)
 
     @api.exception_handler(RequestValidationError)
@@ -76,6 +80,7 @@ def create_app(db_path: Path | None = None, *, model=None):
 
     api.include_router(project_router)
     api.include_router(demo_router)
+    api.include_router(workspace_router)
     api.include_router(evidence_router)
     api.include_router(graph_router)
     api.include_router(environment_router)
@@ -85,6 +90,12 @@ def create_app(db_path: Path | None = None, *, model=None):
     api.include_router(dialogue_router)
 
     frontend = Path(__file__).resolve().parents[2] / "frontend/dist"
+    @api.get("/auth/workspace", include_in_schema=False)
+    def workspace_window():
+        return FileResponse(frontend / "index.html", headers={
+            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
+        })
+
     if frontend.is_dir():
         api.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
     return api

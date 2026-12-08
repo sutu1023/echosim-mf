@@ -1,33 +1,52 @@
-name: EchoSim public entry
+name: EchoSim Pages workspace
 on:
   push:
     branches: [main]
     paths:
-      - 'ops/pages/**'
+      - 'frontend/**'
+      - '!frontend/tests/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: echosim-public-entry
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/configure-pages@v5
+      - run: npm ci --prefix frontend --no-audit
+      - name: Build the Vue workspace for the project site
+        env:
+          VITE_API_ORIGIN: https://123.56.205.2
+        run: npm run build:pages --prefix frontend
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: frontend/dist-pages
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: ops/pages
-      - name: Publish the workspace entry
+      - name: Publish the workspace
         id: deployment
         uses: actions/deploy-pages@v4

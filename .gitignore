@@ -8,6 +8,7 @@
 venv/
 node_modules/
 dist/
+dist-pages/
 coverage/
 .coverage
 htmlcov/

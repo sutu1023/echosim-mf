@@ -1,3 +1,5 @@
+import { apiOrigin, pagesBuild, tabSession } from './pagesRuntime'
+
 export type Role = 'analyst' | 'reviewer'
 export type User = {
   id: string
@@ -30,8 +32,10 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; form?: FormData }
 
-async function request(path: string, options: Options = {}): Promise<Response> {
+export async function request(path: string, options: Options = {}): Promise<Response> {
   const headers: Record<string, string> = {}
+  const token = pagesBuild ? tabSession()?.token : null
+  if (token && path !== '/auth/workspace/token') headers.Authorization = 'Bearer ' + token
   let body: BodyInit | undefined
   if (options.form) {
     body = options.form
@@ -39,17 +43,22 @@ async function request(path: string, options: Options = {}): Promise<Response> {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(options.body)
   }
-  const response = await fetch('/api/v1' + path, {
+  const response = await fetch(apiOrigin + '/api/v1' + path, {
     method: options.method || 'GET',
     headers,
     body,
+    credentials: pagesBuild ? 'omit' : 'same-origin',
   })
+  if (pagesBuild && token && token !== tabSession()?.token) {
+    throw new ApiError(401, '本标签的登录身份已更改。')
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
     if (
       response.status === 401 &&
       path !== '/auth/login' &&
-      path !== '/auth/me'
+      path !== '/auth/me' && path !== '/auth/workspace/token' &&
+      (!pagesBuild || (token && token === tabSession()?.token))
     ) {
       window.dispatchEvent(new Event('session-expired'))
     }
@@ -67,9 +76,12 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 }
 
 export async function download(path: string, filename: string) {
+  const session = pagesBuild ? tabSession()?.scope : null
   const response = await request(path)
+  const file = await response.blob()
+  if (pagesBuild && session !== tabSession()?.scope) return
   const link = document.createElement('a')
-  const href = URL.createObjectURL(await response.blob())
+  const href = URL.createObjectURL(file)
   link.href = href
   link.download = filename
   document.body.append(link)

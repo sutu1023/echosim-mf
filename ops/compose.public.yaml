@@ -8,6 +8,8 @@ services:
     <<: *model-runtime
     environment:
       ECHOSIM_SECURE_COOKIES: "true"
+      ECHOSIM_PUBLIC_ORIGIN: https://${ECHOSIM_PUBLIC_IP:?Set the public IPv4 address}
+      ECHOSIM_PAGES_URL: ${ECHOSIM_PAGES_URL:-https://sutu1023.github.io/echosim-mf/}
   worker:
     <<: *model-runtime
   gateway:
@@ -21,6 +23,8 @@ services:
       - "443:443"
     environment:
       ECHOSIM_PUBLIC_IP: ${ECHOSIM_PUBLIC_IP:?Set the public IPv4 address}
+      ECHOSIM_PAGES_URL: ${ECHOSIM_PAGES_URL:-https://sutu1023.github.io/echosim-mf/}
+      ECHOSIM_PAGES_REDIRECT: ${ECHOSIM_PAGES_REDIRECT:-false}
     volumes:
       - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
       - gateway-data:/data
