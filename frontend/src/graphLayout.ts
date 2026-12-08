@@ -20,6 +20,31 @@ export function rankNodes(nodes: GraphNode[], counts: Map<string, number>) {
   )
 }
 
+export function materialEdgePaths(edges: GraphEdge[], points: Map<string, Point>) {
+  const groups = new Map<string, GraphEdge[]>()
+  for (const edge of edges) {
+    const pair = JSON.stringify([edge.from, edge.to].sort())
+    const group = groups.get(pair)
+    if (group) group.push(edge)
+    else groups.set(pair, [edge])
+  }
+  const paths = new Map<string, string>()
+  for (const group of groups.values()) {
+    group.sort((a, b) => a.id.localeCompare(b.id, 'en'))
+    group.forEach((edge, index) => {
+      const a = points.get(edge.from)!, b = points.get(edge.to)!
+      const lane = index - (group.length - 1) / 2
+      const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy) || 1
+      // All directions share one normal, so a reverse edge has its own lane too.
+      const bend = lane * (edge.from < edge.to ? 1 : -1) * 48
+      const x = (a.x + b.x) / 2 - dy / distance * bend
+      const y = (a.y + b.y) / 2 + dx / distance * bend
+      paths.set(edge.id, `M ${a.x} ${a.y} Q ${x} ${y} ${b.x} ${b.y}`)
+    })
+  }
+  return paths
+}
+
 function overlaps(a: Box, b: Box) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 }

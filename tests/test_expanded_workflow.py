@@ -34,6 +34,8 @@ class ExpandedModel(Decisions):
                     edges.append(
                         {"from": "u", "to": key, "label": "讨论", "source": alias}
                     )
+            for item in [*nodes, *edges]:
+                item["summary"] = {"text": "这份材料讨论学校治理和公众评价。", "source_ids": [item["source"]]}
             return Reply({"nodes": nodes, "edges": edges})
         if purpose == "cast":
             return Reply(

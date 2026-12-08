@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { connectionCounts, placeNodes, rankNodes } from '../src/graphLayout.ts'
+import { connectionCounts, materialEdgePaths, placeNodes, rankNodes } from '../src/graphLayout.ts'
 
 const archive = new URL('../../fixtures/wuhan-demo-v1.json.gz', import.meta.url)
 const { nodes, edges } = JSON.parse(gunzipSync(readFileSync(archive))).graph.content
@@ -16,6 +16,19 @@ test('GRF-008/009 — rank the entire saved graph, including isolated entities a
   assert.equal(counts.get(ranked[0].id), 138)
   assert.equal(counts.get(ranked.at(-1).id) || 0, 0)
   assert.deepEqual(rankNodes([...nodes].reverse(), counts), ranked)
+})
+
+test('GRF-011 — reverse and parallel edges keep distinct paths in either input order', () => {
+  const between = [
+    { id: 'e1', from: 'a', to: 'b' }, { id: 'e2', from: 'b', to: 'a' },
+    { id: 'e3', from: 'a', to: 'b' },
+  ]
+  const points = new Map([['a', { x: 0, y: 0 }], ['b', { x: 100, y: 0 }]])
+  const paths = materialEdgePaths(between, points)
+  assert.deepEqual(paths, materialEdgePaths([...between].reverse(), points))
+  const controls = [...paths.values()].map(d => d.match(/Q (\S+ \S+)/)[1])
+  assert.equal(new Set(controls).size, 3)
+  assert.match(paths.get('e2'), /^M 100 0 Q .* 0 0$/)
 })
 
 for (const compact of [false, true]) {

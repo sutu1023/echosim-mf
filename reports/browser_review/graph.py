@@ -14,6 +14,65 @@ def material_positions(svg):
                                                        n.getAttribute('transform')]))""")
 
 
+def check_summary(page, graph, project, item):
+    card = graph.get_by_label("材料图谱详情")
+    summary = item["summary"]
+    expect(card).to_have_attribute("data-selection-id", item["id"])
+    expect(card.locator(".summary-body")).to_have_text(summary["text"])
+    expect(card.locator(".summary-method")).to_have_text("材料摘编")
+    refs = {s["id"]: s for s in item.get("sources", [item["source"]])}
+    verify_source(page, card, project, refs[summary["source_ids"][0]])
+    return card
+
+
+def check_parallel_edges(page, graph, svg, project, data, by_name):
+    # GRF-010/011: use screen coordinates on each real SVG arc, including on touch hardware.
+    graph.get_by_label("定位实体").select_option(by_name["声望悖论"]["id"])
+    graph.get_by_role("button", name="关闭图谱详情").click()
+    edges = {edge["id"]: edge for edge in data["edges"]}
+    for key, page_number, phrase in (("e1", 1, "周期性断裂"), ("e197", 14, "双刃剑")):
+        edge = edges[key]
+        target = svg.locator(f'[data-edge-id="{key}"]')
+        svg.evaluate("s => s.scrollIntoView({block:'start'})")
+        point = target.locator(".edge-hit").evaluate("""p => {
+          for (const fraction of [.5, .42, .58, .34, .67, .28, .74]) {
+            const xy = p.getPointAtLength(p.getTotalLength() * fraction).matrixTransform(p.getScreenCTM());
+            if (document.elementFromPoint(xy.x, xy.y)?.closest('.graph-edge') === p.parentElement)
+              return {x: xy.x, y: xy.y};
+          }
+          return null;
+        }""")
+        require(point is not None, f"材料边 {key} 没有可单独点击的区段")
+        if page.viewport_size["width"] == 390:
+            page.touchscreen.tap(point["x"], point["y"])
+        else:
+            page.mouse.click(point["x"], point["y"])
+        card = check_summary(page, graph, project, edge)
+        expect(card.get_by_role("heading")).to_have_text("武汉大学 → " + edge["label"] + " → 声望悖论")
+        expect(card.locator(".summary-body")).to_contain_text(phrase)
+        expect(card.locator(".summary-sources")).to_contain_text(f"第 {page_number} 页")
+        bounds, canvas = card.bounding_box(), svg.bounding_box()
+        if page.viewport_size["width"] == 390:
+            require(abs(bounds["y"] + bounds["height"] - page.viewport_size["height"]) < 20, "窄屏详情未在视口底部")
+        else:
+            require(bounds["x"] >= canvas["x"] + canvas["width"], "桌面详情未在画布右侧")
+        card.press("Escape")
+        expect(target).to_be_focused()
+        target.press("Enter")
+        check_summary(page, graph, project, edge)
+        graph.get_by_role("button", name="关闭图谱详情").click()
+        expect(target).to_be_focused()
+    listed = graph.locator(".graph-list")
+    listed.locator("summary").click()
+    for key in ("e1", "e197"):
+        edge = edges[key]
+        trigger = listed.get_by_role("button", name="武汉大学 → 声望悖论 · " + edge["label"], exact=True)
+        trigger.click()
+        check_summary(page, graph, project, edge).press("Escape")
+        expect(trigger).to_be_focused()
+    listed.locator("summary").click()
+
+
 def check(page, run):
     project = run.rsplit("/runs/", 1)[0]
     data = get_json(page, project + "/graph")["content"]
@@ -60,7 +119,8 @@ def check(page, run):
     isolated = next(n for n in data["nodes"] if degree[n["id"]] == 0)
     search.fill(isolated["label"])
     choose.select_option(isolated["id"])
-    verify_source(page, graph, project, isolated["source"])
+    check_summary(page, graph, project, isolated).press("Escape")
+    expect(choose).to_be_focused()
     graph.get_by_role("button", name="全图").click()
     graph.get_by_label("实体类型").select_option(isolated["kind"])
     expected_ids = {n["id"] for n in data["nodes"] if n["kind"] == isolated["kind"]}
@@ -70,7 +130,7 @@ def check(page, run):
     hub = by_name["武汉大学"]
     search.fill("WHU")
     choose.select_option(hub["id"])
-    verify_source(page, graph, project, hub["source"])
+    check_summary(page, graph, project, hub)
     incident = [e for e in data["edges"] if hub["id"] in {e["from"], e["to"]}]
     neighbors = {names[i] for e in incident for i in {e["from"], e["to"]} - {hub["id"]}}
     require(len(incident) == 138, "武大枢纽验收输入不符")
@@ -87,13 +147,16 @@ def check(page, run):
     require(observed == neighbors, "分批浏览漏掉相邻实体")
     selection = graph.locator(".graph-selection")
     selection.get_by_text(re.compile("查看相邻关系")).click()
-    buttons = selection.locator("details button")
+    buttons = selection.locator("[data-neighbor]")
     def edge_text(e):
         return names[e["from"]] + " → " + names[e["to"]] + " · " + e["label"]
     require(Counter(buttons.all_inner_texts()) == Counter(edge_text(e) for e in incident), "相邻关系清单与保存的边不符")
     edge = incident[-1]
     selection.get_by_role("button", name=edge_text(edge), exact=True).click()
-    verify_source(page, selection, project, edge["source"])
+    check_summary(page, graph, project, edge).press("Escape")
+    expect(selection.locator(f'[data-neighbor="{edge["id"]}"]')).to_be_focused()
+    graph.get_by_role("button", name="全图").click()
+    check_parallel_edges(page, graph, svg, project, data, by_name)
 
     stage(page, "开始模拟")
     tab = page.get_by_role("button", name="逐轮传播图", exact=True)
@@ -104,7 +167,7 @@ def check(page, run):
     plot = panel.get_by_role("group", name="材料实体及有向关系图")
     plot.locator(".graph-node").first.wait_for()
     panel.get_by_label("定位实体").select_option(hub["id"])
-    verify_source(page, panel.locator(".graph-selection"), project, hub["source"])
+    check_summary(page, panel, project, hub)
     landmarks = material_positions(plot)
     events = get_json(page, run + "/events")
     counts = {}
@@ -126,8 +189,18 @@ def check(page, run):
     toggle.click()
     expect(plot.locator(".flow-link")).to_have_count(0)
     require(material_positions(plot) == landmarks, "关闭图层改变了材料位置")
-    verify_source(page, panel.locator(".graph-selection"), project, hub["source"])
+    check_summary(page, panel, project, hub)
     toggle.click()
     expect(plot.locator(".flow-link")).to_have_count(counts[1])
+    link = plot.locator(".flow-link").first
+    ordinal = int(link.get_attribute("aria-label").split("#")[1])
+    link.press("Enter")
+    event = next(e for e in events if e["ordinal"] == ordinal)
+    article = panel.locator(":scope > article")
+    expect(article).to_contain_text(event["text"])
+    parent = next(e for e in events if e["id"] == event["parent_id"])
+    article.get_by_role("button", name=f"查看关联原帖 #{parent['ordinal']}").click()
+    expect(article).to_contain_text(parent["text"])
     return {"overview": len(shown), "labels_without_overlap": len(labels), "hub_edges": len(incident),
-            "unique_neighbors": len(observed), "batches": batches, "propagation_edges": counts}
+            "unique_neighbors": len(observed), "batches": batches, "parallel_edges": {"e1": 1, "e197": 14},
+            "propagation_edges": counts}
