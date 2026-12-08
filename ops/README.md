@@ -106,7 +106,7 @@ curl --noproxy '*' -fsS http://127.0.0.1:8097/health
 首次切换分三步。沿用原数据库、证书卷和私有运行配置。
 
 1. 部署兼容应用及授权窗口，在发布目录的 `.env` 中保持 `ECHOSIM_PAGES_REDIRECT=false`。公网 Compose 将 `ECHOSIM_PUBLIC_ORIGIN` 设为原站 HTTPS，将 `ECHOSIM_PAGES_URL` 设为完整的受信 Pages 项目根地址。确认原工作台与 `/health` 可用，再检查 `/auth/workspace`。
-2. 发布 Pages 工作台。入口使用 `/echosim-mf/` 作为资源基址。用真实浏览器从 Pages 授权并重开已有项目，核对材料页和报告下载。已有运行可以用「复制分享链接」交给获授权的人。
+2. 发布 Pages 工作台。入口使用 `/echosim-mf/` 作为资源基址。用真实浏览器从 Pages 授权并重开已有项目，核对材料页和报告下载。已有运行可以用「复制运行链接」交给获授权的人。
 3. 验证通过后，在同一发布目录的 `.env` 中设置 `ECHOSIM_PAGES_REDIRECT=true`，执行下列命令更新网关。旧站根和 `/index.html` 返回暂时重定向；浏览器携带原片段，到达 Pages 后工作台把目标保存在当前标签页。授权、API 与健康检查继续由原站处理。
 
 ```sh
