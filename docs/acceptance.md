@@ -45,6 +45,8 @@ done
 uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base http://127.0.0.1:8097 --channel chrome
 ```
 
+固定短网址的浏览器复测使用两个独立站点，覆盖第三方 Cookie 被禁用时的登录、旧书签、标签历史、分享和 PDF。公网复测命令可在桌面及手机尺寸核对同一短网址。[双站点与公网复测命令](../reports/review-22.md#复跑)
+
 状态压测使用可登录的复核员和该账号获授权的项目、运行。以相同参数比对 P95、吞吐与错误率，登记受测提交、入口和负载环境。[压测方法、命令与历史结果](../reports/bench.md)
 
 ## 里程碑和独立交接
@@ -74,6 +76,7 @@ uv run --python 3.12 --script reports/browser_review/run.py feed-failure --base 
 | 事件流原帖 | `fix-event-feed-parent-post` | 从短帖和论坛的卡片在当前视口核对直接父帖、继续上溯并回到原按钮。[原帖独立验收](../reports/review-16.md) |
 | 工作台浏览 | `improve-workspace-navigation` | 主内容单独滚动，项目、角色、对话、模拟轮次与报告章节可直接定位。[工作台独立验收](../reports/review-18.md) |
 | 公网项目名入口 | `add-github-pages-entry` | 从项目名地址进入原服务，已有会话及受权深链可用，体验身份进入自己的案例。[公网入口独立验收](../reports/review-19.md) |
+| 固定工作台短网址 | `keep-pages-workspace-url` | 首页、项目、运行和报告的主标签都显示同一短网址。复核原站授权窗、旧链接、分享与浏览历史、材料原页及完整报告。[双站点验收](../reports/review-22.md) · [分阶段上线与回滚](../reports/2026-12-08-pages-workspace-deployment.md) |
 | 图谱选中摘要 | `add-graph-selection-summaries` | GRF-010～012 核对实体总结、单条有向边的关系事实、摘要来源与冻结版本。[图谱实体总结与关系摘要独立验收](../reports/review-20.md) |
 | 仓库验证导航 | `document-repository-verification` | GOV-004、005 核对七类职责的实际文件、历史入口与可复跑命令。[仓库首页与验证入口独立验收](../reports/review-21.md) |
 
